@@ -2,7 +2,7 @@ name: Release Keepsidian plugin
 
 on:
   push:
-    tags: ["*", "!2.1.0-beta.14", "!2.1.0-beta.15", "!2.1.0"]
+    tags: ["*", "!2.1.0-beta.14", "!2.1.0-beta.15", "!2.1.0", "!2.1.1"]
   workflow_dispatch:
     inputs:
       tag:
@@ -44,7 +44,7 @@ jobs:
       - name: Install locked dependencies
         run: |
           cutoff="$(date -u -d '14 days ago' +%Y-%m-%dT%H:%M:%SZ)"
-          npm ci --before="$cutoff"
+          npm ci --legacy-peer-deps=false --before="$cutoff"
       - name: Validate release identity
         run: |
           node --input-type=module <<'JS'
@@ -78,3 +78,11 @@ jobs:
           args=(--draft --verify-tag --generate-notes --title "$RELEASE_TAG")
           if [[ "$RELEASE_TAG" == *-* ]]; then args+=(--prerelease); fi
           gh release create "$RELEASE_TAG" "${args[@]}" main.js manifest.json styles.css
+      - name: Show Obsidian review steps
+        run: |
+          {
+            echo "## Obsidian Community review"
+            echo "Run [Review branch](https://community.obsidian.md/account/plugins/keepsidian/review-branch) for commit $(git rev-parse HEAD)."
+            echo "Check the preview for errors before publishing the draft."
+            echo "After publication, check the [release review](https://community.obsidian.md/account/plugins/keepsidian) for this commit."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,6 +1,6 @@
 {
 	"name": "keepsidian",
-	"version": "2.1.0",
+	"version": "2.1.1",
 	"description": "Sync Google Keep notes to Obsidian",
 	"main": "main.js",
 	"scripts": {
@@ -84,7 +84,7 @@
 	},
 	"dependencies": {
 		"semver": "7.8.5",
-		"zod": "^4.1.8"
+		"zod": "4.6.7"
 	},
 	"overrides": {
 		"@babel/core": "7.29.7",

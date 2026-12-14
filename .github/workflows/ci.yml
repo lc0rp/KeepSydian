@@ -35,7 +35,7 @@ jobs:
       - name: Install locked dependencies
         run: |
           cutoff="$(date -u -d '14 days ago' +%Y-%m-%dT%H:%M:%SZ)"
-          npm ci --before="$cutoff"
+          npm ci --legacy-peer-deps=false --before="$cutoff"
       - name: Run offline and unit tests with coverage
         run: npm run coverage
       - name: Build plugin
