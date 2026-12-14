@@ -32,6 +32,8 @@ jobs:
         with:
           node-version: "22.x"
           cache: npm
+      - name: Check lockfile with npm 12
+        run: npx --yes npm@12.2.3 ci --dry-run --ignore-scripts --legacy-peer-deps=false --no-audit --no-fund
       - name: Install locked dependencies
         run: |
           cutoff="$(date -u -d '14 days ago' +%Y-%m-%dT%H:%M:%SZ)"
