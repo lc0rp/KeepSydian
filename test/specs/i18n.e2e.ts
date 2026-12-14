@@ -3,7 +3,15 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { createTranslator } from "../../src/lang/index";
 import { createPreparedSyncPlanFixture, createSyncPlanEntryFixture } from "../utils/fixtures/sync-plan";
-import { focusVaultWindow, focusWindowContaining, routeAppCommandsToVault } from "../helpers/vault-window";
+import { focusVaultWindow, focusWindowContaining, isAndroid, routeAppCommandsToVault, settleAnimations } from "../helpers/vault-window";
+
+async function resizeDesktop(width: number, height: number) {
+	if (isAndroid()) return;
+	await browser.executeObsidian((_, w, h) => {
+		const remote = require("electron").remote ?? require("@electron/remote");
+		remote.getCurrentWindow().setSize(w, h);
+	}, width, height);
+}
 
 describe("Multilingual UI in an isolated Obsidian vault", () => {
 	before(async () => {
@@ -37,6 +45,15 @@ describe("Multilingual UI in an isolated Obsidian vault", () => {
 		await browser.executeObsidian(({ app }) => {
 			app.setting.close();
 		});
+	});
+
+	afterEach(async () => {
+		await browser.executeObsidian(({ app }) => {
+			app.setting.close();
+			(app.plugins.getPlugin("keepsidian") as any).progressModal?.close();
+		});
+		await browser.$(".keepsidian-modal").waitForExist({ reverse: true });
+		await resizeDesktop(1100, 900);
 	});
 
 	for (const locale of ["en", "zh", "ru", "de"] as const) {
@@ -91,7 +108,8 @@ describe("Multilingual UI in an isolated Obsidian vault", () => {
 					},
 				});
 			}, plan);
-			await browser.$(".keepsidian-modal-action--primary").waitForExist();
+			await settleAnimations();
+			await browser.$(".keepsidian-modal-action--primary").waitForClickable();
 			await browser.$(".keepsidian-modal-action--primary").click();
 			await browser.$(".keepsidian-sync-plan-row").waitForExist();
 			await expect(browser.$(".keepsidian-sync-plan-list")).toHaveText(expect.stringContaining(title));
@@ -100,16 +118,14 @@ describe("Multilingual UI in an isolated Obsidian vault", () => {
 			);
 			expect(await browser.execute(() => (window as any).noteExecuted)).toBe(false);
 			expect(await browser.$(".keepsidian-sync-plan-list img").isExisting()).toBe(false);
-			await browser.executeObsidian(() => {
-				const remote = require("electron").remote ?? require("@electron/remote");
-				remote.getCurrentWindow().setSize(430, 860);
-			});
+			await resizeDesktop(430, 860);
 			await browser.saveScreenshot(resolve(`.tmp/output/i18n/${locale}-review-narrow.png`));
 			const overflow = await browser.execute(() => {
 				const el = document.querySelector(".keepsidian-modal")!;
 				return el.scrollWidth - el.clientWidth;
 			});
 			expect(overflow).toBeLessThanOrEqual(2);
+			await browser.$(".keepsidian-modal-action--primary").waitForClickable();
 			await browser.$(".keepsidian-modal-action--primary").click();
 			await browser.waitUntil(async () =>
 				(await browser.$(".keepsidian-modal-alert").getText()).includes(tr.t("sync.error.connection"))
@@ -154,13 +170,6 @@ describe("Multilingual UI in an isolated Obsidian vault", () => {
 			);
 			await expect(browser.$(".keepsidian-sync-plan-list")).toHaveText(expect.stringContaining(title));
 			await browser.saveScreenshot(resolve(`.tmp/output/i18n/${locale}-upload-review.png`));
-			await browser.executeObsidian(({ app }) => {
-				(app.plugins.getPlugin("keepsidian") as any).progressModal.close();
-			});
-			await browser.executeObsidian(() => {
-				const remote = require("electron").remote ?? require("@electron/remote");
-				remote.getCurrentWindow().setSize(1100, 900);
-			});
 		});
 	}
 
@@ -173,7 +182,8 @@ describe("Multilingual UI in an isolated Obsidian vault", () => {
 		});
 		await focusWindowContaining('[data-keepsidian-role="language"]');
 		await browser.$('[data-keepsidian-role="language"]').waitForExist();
-		expect(await browser.$('[data-keepsidian-role="language"]').getValue()).toBe("de");
+		// Mobile getValue reads the attribute. A select holds its current choice in the DOM property.
+		expect(await browser.$('[data-keepsidian-role="language"]').getProperty("value")).toBe("de");
 		await browser.$(".keepsidian-draft-translations .checkbox-container").click();
 		await browser.waitUntil(async () =>
 			(await browser.$(".keepsidian-localized-settings").getText()).includes("Interface language")

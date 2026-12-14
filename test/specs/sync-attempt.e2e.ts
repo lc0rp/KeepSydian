@@ -1,5 +1,8 @@
 import { offlineBanner } from "../helpers/legacy-e2e.mjs";
-import { mkdir } from "node:fs/promises";
+import { mkdir, rename, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { obsidianPage } from "wdio-obsidian-service";
+import { isAndroid } from "../helpers/vault-window";
 import { createServer, type Server } from "node:http";
 import { build } from "esbuild";
 import { browser, expect } from "@wdio/globals";
@@ -15,7 +18,7 @@ describe("Sync attempt observability in installed Obsidian", function () {
 	const button = (label: string) => browser.$(`//button[normalize-space(.)="${label}"]`);
 
 	before(async function () {
-		if ((browser.capabilities as { platformName?: string }).platformName?.toLowerCase() === "android") {
+		if (isAndroid()) {
 			this.skip();
 			return;
 		}
@@ -63,14 +66,12 @@ describe("Sync attempt observability in installed Obsidian", function () {
 				"process.env.KEEPSIDIAN_SERVER_URL": JSON.stringify(`http://127.0.0.1:${address.port}`),
 			},
 		});
-		await browser.executeObsidian(async ({ app }, source) => {
-			const plugin = app.plugins.getPlugin("keepsidian") as KeepSidianPlugin;
-			const dir = plugin.manifest.dir;
-			if (!dir) throw new Error("Isolated plugin directory unavailable");
-			await app.plugins.disablePlugin("keepsidian");
-			await app.vault.adapter.write(`${dir}/main.js`, source);
-			await app.plugins.enablePlugin("keepsidian");
-		}, bundle.outputFiles[0].text);
+		// The launcher hard-links main.js. Replace the vault entry without writing through that link.
+		const target = join(obsidianPage.getVaultPath(), ".obsidian/plugins/keepsidian/main.js");
+		await browser.executeObsidian(({ app }) => app.plugins.disablePlugin("keepsidian"));
+		await writeFile(target + ".tmp", bundle.outputFiles[0].contents, { flag: "wx" });
+		await rename(target + ".tmp", target);
+		await browser.executeObsidian(({ app }) => app.plugins.enablePlugin("keepsidian"));
 	});
 
 	after(async () => {

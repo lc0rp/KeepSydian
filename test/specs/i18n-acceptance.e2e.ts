@@ -3,26 +3,13 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createTranslator } from "../../src/lang/index";
 import { createPreparedSyncPlanFixture, createSyncPlanEntryFixture } from "../utils/fixtures/sync-plan";
-import { focusVaultWindow, focusWindowContaining, routeAppCommandsToVault } from "../helpers/vault-window";
+import { focusVaultWindow, focusWindowContaining, isAndroid, routeAppCommandsToVault, settleAnimations } from "../helpers/vault-window";
 
-const mobile = process.env.KEEPSIDIAN_I18N_MOBILE === "1";
+const emulateMobile = process.env.KEEPSIDIAN_I18N_MOBILE === "1";
 let evidenceDir: string;
 const title = "Synthetic 中文 Русский عربي é";
 const language = '[data-keepsidian-role="language"]';
 const drafts = '[data-keepsidian-role="draft-translations"]';
-
-async function settleAnimations() {
-	await browser.waitUntil(async () =>
-		browser.execute(
-			() =>
-				document
-					.getAnimations()
-					.filter(
-						(animation) => animation.effect?.getTiming().iterations !== Infinity && animation.playState === "running"
-					).length === 0
-		)
-	);
-}
 
 async function audit(selector: string) {
 	const controls = [];
@@ -60,7 +47,7 @@ function assertLayout(result: Awaited<ReturnType<typeof audit>>) {
 	expect(result.layout.overflow).toBeLessThanOrEqual(2);
 	expect(result.layout.left).toBeGreaterThanOrEqual(-2);
 	expect(result.layout.right).toBeLessThanOrEqual(result.layout.width + 2);
-	expect(result.layout.mobileClass).toBe(mobile);
+	expect(result.layout.mobileClass).toBe(isAndroid() || emulateMobile);
 }
 
 describe("Multilingual responsive and accessibility acceptance (synthetic services)", () => {
@@ -79,7 +66,7 @@ describe("Multilingual responsive and accessibility acceptance (synthetic servic
 		await feedback.$("button").click();
 		await feedback.waitForExist({ reverse: true });
 		const width = await browser.execute(() => innerWidth);
-		evidenceDir = resolve(`.tmp/output/i18n-acceptance/${mobile ? "mobile-emulation" : "desktop"}-${width}`);
+		evidenceDir = resolve(`.tmp/output/i18n-acceptance/${isAndroid() ? "android" : emulateMobile ? "mobile-emulation" : "desktop"}-${width}`);
 		mkdirSync(evidenceDir, { recursive: true });
 	});
 
@@ -278,7 +265,7 @@ describe("Multilingual responsive and accessibility acceptance (synthetic servic
 			expect(await browser.$("#i18n-synthetic-opener").isFocused()).toBe(true);
 			writeFileSync(
 				resolve(evidenceDir, `${locale}.json`),
-				JSON.stringify({ locale, mobile, settings, review, error, uploadReview }, null, 2)
+				JSON.stringify({ locale, mobile: settings.layout.mobileClass, settings, review, error, uploadReview }, null, 2)
 			);
 		});
 	}

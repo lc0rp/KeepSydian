@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { createPreparedSyncPlanFixture, createSyncPlanEntryFixture } from "../utils/fixtures/sync-plan";
 import type { SyncMode } from "../../src/types/index";
-import { focusVaultWindow, routeAppCommandsToVault } from "../helpers/vault-window";
+import { isAndroid, focusVaultWindow, routeAppCommandsToVault } from "../helpers/vault-window";
 import { createTranslator } from "../../src/lang/index";
 
 describe("KeepSidian", function () {
@@ -115,11 +115,6 @@ describe("KeepSidian", function () {
 		await browser.executeObsidian(() => {
 			delete (window as Window & { __keepsidianTestExchange?: unknown }).__keepsidianTestExchange;
 		});
-	};
-
-	const isAndroid = (): boolean => {
-		const platform = (browser.capabilities as { platformName?: string }).platformName;
-		return typeof platform === "string" && platform.toLowerCase() === "android";
 	};
 
 	const completeMobileOnboardingIfNeeded = async (): Promise<void> => {
@@ -540,7 +535,7 @@ describe("KeepSidian", function () {
 		await emailInput.waitForExist({ timeout: 20000 });
 		await emailInput.setValue("test@example.com");
 
-		const helperButton = browser.$('//button[normalize-space(.)="Launch wizard"]');
+		const helperButton = browser.$(exactButtonByText(english.t("settings.token.launchWizard")));
 		await helperButton.waitForExist({ timeout: 20000 });
 		const helperAvailability = browser.$(".keepsidian-token-helper-availability");
 		await helperAvailability.waitForExist({ timeout: 20000 });
@@ -581,14 +576,14 @@ describe("KeepSidian", function () {
 
 		await openKeepSidianSettingsTab();
 
-		const helperButton = browser.$('//button[normalize-space(.)="Launch wizard"]');
+		const helperButton = browser.$(exactButtonByText(english.t("settings.token.launchWizard")));
 		expect(await helperButton.isExisting()).toBe(false);
 
 		const mobileDescription = browser.$(
-			'//*[contains(@class,"setting-item-name") and normalize-space(.)="Token retrieval instructions"]/ancestor::*[contains(@class,"setting-item")]//*[contains(@class,"setting-item-description")]'
+			`//*[contains(@class,"setting-item-name") and normalize-space(.)="${english.t("settings.token.mobileInstructions")}"]/following-sibling::*[contains(@class,"setting-item-description")]`
 		);
 		await mobileDescription.waitForExist({ timeout: 20000 });
-		expect(await mobileDescription.getText()).toContain("Mobile:");
+		expect(await mobileDescription.getText()).toContain(english.t("settings.token.mobileDescription"));
 	});
 
 	it("exchanges oauth2_4 token on change (mobile)", async function () {
@@ -598,24 +593,32 @@ describe("KeepSidian", function () {
 		}
 
 		await openKeepSidianSettingsTab();
+		// Android shares secret storage across vault copies. Keep this exchange out of the default slot.
+		await browser.executeObsidian(({ app }) => {
+			const plugin = app.plugins.getPlugin("keepsidian") as any;
+			if (plugin.settings.email || plugin.settings.token) throw new Error("Expected blank synthetic vault");
+			plugin.settings.syncTokenSecretId = "keepsidian-e2e-mobile-token";
+		});
 		await stubTokenExchange("e2e-keep-token-mobile");
 
-		const tokenInput = browser.$(`input[placeholder="${english.t("settings.token.placeholder")}"]`);
-		await tokenInput.waitForExist({ timeout: 20000 });
-		await tokenInput.setValue("oauth2_4/e2e-token-mobile");
-
-		await browser.waitUntil(
-			async () => {
-				const token = await browser.executeObsidian(({ app }) => {
-					const plugin = app.plugins.getPlugin("keepsidian") as { settings?: { token?: string } } | undefined;
-					return plugin?.settings?.token ?? "";
-				});
-				return token === "e2e-keep-token-mobile";
-			},
-			{ timeout: 20000, interval: 200 }
-		);
-
-		await restoreTokenExchange();
+		try {
+			const tokenInput = browser.$(`input[placeholder="${english.t("settings.token.placeholder")}"]`);
+			await tokenInput.waitForExist({ timeout: 20000 });
+			await tokenInput.setValue("oauth2_4/e2e-token-mobile");
+			await browser.waitUntil(
+				() => browser.executeObsidian(({ app }) => {
+					const plugin = app.plugins.getPlugin("keepsidian") as any;
+					return plugin.settings.token === "e2e-keep-token-mobile" &&
+						app.secretStorage.getSecret(plugin.settings.syncTokenSecretId) === plugin.settings.token;
+				}),
+				{ timeout: 20000, interval: 200 }
+			);
+		} finally {
+			await restoreTokenExchange();
+			await browser.executeObsidian(({ app }) => {
+				app.secretStorage.setSecret("keepsidian-e2e-mobile-token", "");
+			});
+		}
 	});
 
 	it("walks setup to review to run to done with a seeded sync plan (desktop)", async function () {

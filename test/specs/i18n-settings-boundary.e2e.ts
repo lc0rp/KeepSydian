@@ -1,16 +1,18 @@
 import { browser, expect } from "@wdio/globals";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { focusVaultWindow, focusWindowContaining, routeAppCommandsToVault } from "../helpers/vault-window";
+import { focusVaultWindow, focusWindowContaining, isAndroid, routeAppCommandsToVault, settleAnimations } from "../helpers/vault-window";
 
-describe("Narrow desktop settings reflow (synthetic vault)", () => {
+describe("Settings reflow (synthetic vault)", () => {
 	it("fits localized settings while preserving host tabs and navigation", async () => {
 		routeAppCommandsToVault();
 		await focusVaultWindow();
+		const android = isAndroid();
 		const width = await browser.execute(() => innerWidth);
-		const evidenceDir = resolve(`.tmp/output/i18n-settings-boundary/desktop-${width}`);
+		const evidenceDir = resolve(`.tmp/output/i18n-settings-boundary/${android ? "android" : "desktop"}-${width}`);
 		mkdirSync(evidenceDir, { recursive: true });
 		const measure = async (name: string) => {
+			await settleAnimations();
 			const result = await browser.execute(() => {
 				const rect = (element: Element) => {
 					const bounds = element.getBoundingClientRect();
@@ -46,7 +48,9 @@ describe("Narrow desktop settings reflow (synthetic vault)", () => {
 					innerHeight,
 					outerHeight,
 					mobile: document.body.classList.contains("is-mobile"),
-					activeTab: document.querySelector(".vertical-tab-nav-item.is-active")?.textContent,
+					activeTab: document.querySelector(
+						document.body.classList.contains("is-mobile") ? ".mod-settings .modal-title" : ".vertical-tab-nav-item.is-active"
+					)?.textContent,
 					pluginStylesPresent: Array.from(document.querySelectorAll("style")).some((style) =>
 						style.textContent?.includes(".keepsidian-localized-settings")
 					),
@@ -66,20 +70,26 @@ describe("Narrow desktop settings reflow (synthetic vault)", () => {
 			await browser.saveScreenshot(resolve(evidenceDir, `${name}.png`));
 			return result;
 		};
-		await browser.executeObsidian(async ({ app }) => {
+		const openGeneral = async () => {
+			if (android && await browser.$(".mod-settings .vertical-tab-content").isExisting()) {
+				await browser.$(".mod-settings .modal-setting-back-button").click();
+			}
+			const general = browser.$(android ? ".vertical-tab-nav-item-title=General" : ".vertical-tab-nav-item=General");
+			await general.waitForClickable();
+			await general.click();
+			await browser.$(".vertical-tab-content .setting-item").waitForDisplayed();
+		};
+		await browser.executeObsidian(async ({ app }, mobile) => {
 			const p = app.plugins.getPlugin("keepsidian") as any;
 			if (!p || p.settings.email || p.settings.token) throw new Error("Expected blank synthetic vault");
 			document.querySelectorAll(".modal-close-button").forEach((el: HTMLElement) => el.click());
 			await app.plugins.disablePlugin("keepsidian");
 			app.setting.open();
-			app.setting.openTabById("general");
-		});
+			if (!mobile) app.setting.openTabById("general");
+		}, android);
+		if (android) await openGeneral();
 		await focusWindowContaining(".vertical-tab-content .setting-item");
 		await browser.$(".vertical-tab-content .setting-item").waitForExist();
-		await browser.waitUntil(
-			async () =>
-				await browser.execute(() => document.getAnimations().every((animation) => animation.playState !== "running"))
-		);
 		expect(await browser.executeObsidian(({ app }) => !!app.plugins.getPlugin("keepsidian"))).toBe(false);
 		const general = await measure("host-general-plugin-disabled");
 		expect(general.activeTab).toBe("General");
@@ -105,7 +115,7 @@ describe("Narrow desktop settings reflow (synthetic vault)", () => {
 		// Record the host baseline separately from the plugin's scoped padding fix.
 		// The test does not inject layout styles or change host navigation.
 		expect(contentBoxWidth(editor)).toBeCloseTo(contentBoxWidth(general), 0);
-		if (width === 320) {
+		if (!android && width === 320) {
 			expect(contentBoxWidth(general)).toBeLessThan(44); // narrower than the host's own switch
 			for (const baseline of [general, editor]) {
 				const content = baseline.elements[".vertical-tab-content"][0];
@@ -131,28 +141,33 @@ describe("Narrow desktop settings reflow (synthetic vault)", () => {
 			const pluginContent = plugin.elements[".vertical-tab-content"][0];
 			const baselineContent = general.elements[".vertical-tab-content"][0];
 			expect(pluginContent.width).toBeCloseTo(baselineContent.width, 0);
-			expect(pluginContent.paddingLeft).toBe(width <= 520 ? "8px" : baselineContent.paddingLeft);
-			expect(pluginContent.paddingRight).toBe(width <= 520 ? "8px" : baselineContent.paddingRight);
-			expect(plugin.elements[".vertical-tab-header"][0].width).toBeCloseTo(
-				general.elements[".vertical-tab-header"][0].width,
-				0
-			);
+			expect(pluginContent.paddingLeft).toBe(!android && width <= 520 ? "8px" : baselineContent.paddingLeft);
+			expect(pluginContent.paddingRight).toBe(!android && width <= 520 ? "8px" : baselineContent.paddingRight);
+			if (android) {
+				expect(plugin.activeTab).toBe("KeepSydian");
+				await expect(browser.$(".mod-settings .modal-setting-back-button")).toBeDisplayed();
+			} else {
+				expect(plugin.elements[".vertical-tab-header"][0].width).toBeCloseTo(
+					general.elements[".vertical-tab-header"][0].width,
+					0
+				);
+			}
 			const root = plugin.elements[".keepsidian-localized-settings"][0];
 			expect(root.lang).toBe(locale);
-			expect(await browser.$('[data-keepsidian-role="language"]').getValue()).toBe(locale);
+			expect(await browser.$('[data-keepsidian-role="language"]').getProperty("value")).toBe(locale);
 			expect(root.width).toBeCloseTo(contentBoxWidth(plugin), 0);
 			expect(root.scrollWidth - root.clientWidth).toBeLessThanOrEqual(2);
 			expect(pluginContent.scrollWidth - pluginContent.clientWidth).toBeLessThanOrEqual(2);
-			if (width === 320) expect(root.width).toBeGreaterThanOrEqual(90);
+			if (!android && width === 320) expect(root.width).toBeGreaterThanOrEqual(90);
 
 			// Switching away must not carry the plugin's padding rule into a core tab.
-			await browser.$(".vertical-tab-nav-item=General").click();
+			await openGeneral();
 			const after = await measure(`host-general-after-${locale}`);
 			expect(after.activeTab).toBe("General");
 			expect(after.elements[".vertical-tab-content"][0].className).not.toContain("keepsidian-settings-tab");
 			expect(after.elements[".vertical-tab-content"][0]).toEqual(baselineContent);
-			expect(after.elements[".vertical-tab-header"][0]).toEqual(general.elements[".vertical-tab-header"][0]);
+			if (!android) expect(after.elements[".vertical-tab-header"][0]).toEqual(general.elements[".vertical-tab-header"][0]);
 		}
-		expect(await browser.execute(() => document.body.classList.contains("is-mobile"))).toBe(false);
+		expect(await browser.execute(() => document.body.classList.contains("is-mobile"))).toBe(android);
 	});
 });
