@@ -1485,22 +1485,22 @@ If your plugin does not need CSS, delete this file.
 	min-inline-size: 0;
 	max-inline-size: 100%;
 }
-.keepsidian-localized-settings .setting-item-control:has(> [data-keepsidian-role="language"]) {
+.keepsidian-localized-settings .setting-item-control.keepsidian-language-control {
 	flex: 0 0 min(100%, 13em);
 }
 .keepsidian-localized-settings select[data-keepsidian-role="language"] {
 	inline-size: 100%;
 }
-.keepsidian-localized-settings .setting-item:has(.keepsidian-token-status) {
+.keepsidian-localized-settings .setting-item.keepsidian-token-setting {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	gap: var(--size-4-2, 8px);
 }
-.keepsidian-localized-settings .setting-item:has(.keepsidian-token-status) .setting-item-control {
+.keepsidian-localized-settings .setting-item.keepsidian-token-setting .setting-item-control {
 	margin-inline-start: 0;
 	inline-size: 100%;
 }
-.keepsidian-localized-settings .setting-item:has(.keepsidian-token-status) input {
+.keepsidian-localized-settings .setting-item.keepsidian-token-setting input {
 	flex: 1 0 min(100%, 20em);
 }
 .keepsidian-localized-settings .keepsidian-support-row {

@@ -202,7 +202,9 @@ export class KeepSidianSettingsTab extends PluginSettingTab {
 
 	private addLanguageSettings(containerEl: HTMLElement): void {
 		new Setting(containerEl).setName(t("language.heading")).setHeading();
-		new Setting(containerEl)
+		const languageSetting = new Setting(containerEl);
+		languageSetting.controlEl.classList.add("keepsidian-language-control");
+		languageSetting
 			.setName(t("language.name"))
 			.setDesc(t("language.description"))
 			.addDropdown((dropdown) => {
