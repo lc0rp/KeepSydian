@@ -18,7 +18,7 @@ function renderNotePathPreview(plugin: KeepSidianPlugin, containerEl: HTMLElemen
 		created: new Date(),
 	});
 	containerEl.innerHTML = "";
-	containerEl.createEl("div", {
+	containerEl.createDiv({
 		cls: "keepsidian-note-path-preview__label",
 		text: t("settings.locationPreview"),
 	});
@@ -29,25 +29,25 @@ function renderNotePathPreview(plugin: KeepSidianPlugin, containerEl: HTMLElemen
 }
 
 export function addSupportSection(plugin: KeepSidianPlugin, containerEl: HTMLElement): void {
-	const supportRow = containerEl.createEl("div", {
+	const supportRow = containerEl.createDiv({
 		cls: "keepsidian-support-row",
 	});
 
-	supportRow.createEl("span", {
+	supportRow.createSpan({
 		cls: "keepsidian-support-version",
 		text: `KeepSidian v${plugin.manifest.version}`,
 	});
 
-	supportRow.createEl("span", {
+	supportRow.createSpan({
 		cls: "keepsidian-support-spacer",
 	});
 
-	supportRow.createEl("span", {
+	supportRow.createSpan({
 		cls: "keepsidian-support-label",
 		text: t("settings.needHelp"),
 	});
 
-	const linksContainer = supportRow.createEl("div", {
+	const linksContainer = supportRow.createDiv({
 		cls: "keepsidian-support-links",
 	});
 
@@ -65,12 +65,12 @@ function createSupportLink(parentEl: HTMLElement, label: string, href: string, i
 	linkEl.setAttribute("aria-label", label);
 	linkEl.setAttribute("title", label);
 
-	const iconEl = linkEl.createEl("span", {
+	const iconEl = linkEl.createSpan({
 		cls: "keepsidian-support-icon",
 	});
 	setIcon(iconEl, icon);
 
-	linkEl.createEl("span", {
+	linkEl.createSpan({
 		cls: "keepsidian-support-text",
 		text: label,
 	});

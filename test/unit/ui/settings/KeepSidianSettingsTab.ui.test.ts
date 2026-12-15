@@ -250,6 +250,7 @@ function attachCreateEl(element: HTMLElement, createEl: CreateElFn): HTMLElement
 		return createEl.call(this, "div", options, callback);
 	};
 	elementWithCreate.createDiv = createDivImpl as unknown as typeof elementWithCreate.createDiv;
+	elementWithCreate.createSpan = (options, callback) => elementWithCreate.createEl("span", options, callback);
 	return elementWithCreate;
 }
 
