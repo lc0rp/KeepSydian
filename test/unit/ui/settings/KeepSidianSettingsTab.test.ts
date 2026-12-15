@@ -42,7 +42,7 @@ type KeepSidianSettingsTabInternals = {
 	isValidEmail(email: string): boolean;
 	handleTokenPaste(event: ClipboardEvent): Promise<void>;
 	handleTokenHelperLaunch(): Promise<void>;
-	renderSettings(): Promise<void>;
+	renderSettings(focusRole?: "language" | "draft-translations"): Promise<void>;
 };
 
 jest.mock("../../../../src/ui/modals/NoteImportOptionsModal", () => ({
@@ -277,6 +277,16 @@ describe("KeepSidianSettingsTab", () => {
 			"Wizard downloaded. The wizard opens a web browser, guides you through sign-in and gets your token. You need to download a small open-source tool first."
 		);
 		expect(guidedRetrieval?.textContent).not.toContain("[object DocumentFragment]");
+
+		// A slower legacy render must not move focus into its replacement.
+		const superseded = settingsTabInternals.renderSettings("language");
+		const replacement = settingsTabInternals.renderSettings();
+		const currentLanguage = settingsTab.containerEl.querySelector<HTMLSelectElement>(
+			'[data-keepsidian-role="language"]'
+		)!;
+		const focus = jest.spyOn(currentLanguage, "focus");
+		await Promise.all([superseded, replacement]);
+		expect(focus).not.toHaveBeenCalled();
 
 		// Simulate the host rebuilding its rows on update(), then compare with legacy display.
 		const update = jest.fn(() => {
