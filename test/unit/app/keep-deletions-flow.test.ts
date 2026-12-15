@@ -1,7 +1,10 @@
-jest.mock("obsidian");
+jest.mock("obsidian", () => ({
+	...jest.requireActual("obsidian"),
+	requireApiVersion: jest.fn(() => true),
+}));
 jest.mock("@app/sync-ui");
 
-import { TFile } from "obsidian";
+import { requireApiVersion, TFile } from "obsidian";
 import type KeepSidianPlugin from "@app/main";
 import { buildManualSyncPlan, runPreparedSyncPlan, runImportNotesFlow } from "@app/main-sync-flows";
 import { DEFAULT_SETTINGS } from "../../../src/types/keepsidian-plugin-settings";
@@ -87,11 +90,12 @@ it("executes a reviewed deletion with the right ID, without importing its stale 
 	expect(importSelected).toHaveBeenCalledWith(plugin, [notes[0]], expect.any(Object), undefined, ["import:0"]);
 });
 
-it.each(["remote revalidation", "Obsidian trash", "permanent preference"])("retains the checkpoint and skips imports when %s fails", async (failure) => {
+it.each(["remote revalidation", "Obsidian trash", "permanent preference", "API version check"])("retains the checkpoint and skips imports when %s fails", async (failure) => {
 	const { plugin, trashFile, importSelected, fetchDeleted } = setup();
 	const prepared = (await buildManualSyncPlan(plugin, "import"))!;
 	if (failure === "remote revalidation") fetchDeleted.mockResolvedValue(new Set());
 	else if (failure === "permanent preference") Object.assign(plugin.app.vault, { getConfig: () => "none" });
+	else if (failure === "API version check") jest.mocked(requireApiVersion).mockReturnValueOnce(false);
 	else trashFile.mockRejectedValue(new Error("read-only"));
 	await expect(runPreparedSyncPlan(plugin, prepared, String, jest.fn())).resolves.toEqual({ failed: true });
 	expect(trashFile).toHaveBeenCalledTimes(failure === "Obsidian trash" ? 1 : 0);
