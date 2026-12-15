@@ -5,8 +5,8 @@ import type { SyncPlanEntry } from "../types/sync-plan";
 import { getEffectiveKeepColorValues, KEEP_COLOR_OPTIONS, type KeepColorValue } from "../types/subscription";
 
 const sourceLabels = new Map<string, MessageKey>(
-	(Object.keys(en) as MessageKey[]).flatMap((key) =>
-		typeof en[key] === "string" ? [[en[key] as string, key] as [string, MessageKey]] : []
+	(Object.keys(en) as MessageKey[]).flatMap<[string, MessageKey]>((key) =>
+		typeof en[key] === "string" ? [[en[key], key]] : []
 	)
 );
 /** Only pass plugin-owned labels/reasons, never note titles, paths, or contents. */
