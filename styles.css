@@ -1491,11 +1491,17 @@ If your plugin does not need CSS, delete this file.
 .keepsidian-localized-settings select[data-keepsidian-role="language"] {
 	inline-size: 100%;
 }
+.keepsidian-localized-settings .setting-item:has(.keepsidian-token-status) {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--size-4-2, 8px);
+}
 .keepsidian-localized-settings .setting-item:has(.keepsidian-token-status) .setting-item-control {
-	flex: 0 0 min(100%, 20em);
+	margin-inline-start: 0;
+	inline-size: 100%;
 }
 .keepsidian-localized-settings .setting-item:has(.keepsidian-token-status) input {
-	flex: 1 0 min(100%, 14em);
+	flex: 1 0 min(100%, 20em);
 }
 .keepsidian-localized-settings .keepsidian-support-row {
 	margin-inline: min(4%, var(--size-4-5, 20px));
