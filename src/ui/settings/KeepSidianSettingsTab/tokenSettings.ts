@@ -20,11 +20,11 @@ export function addSyncTokenSetting(containerEl: HTMLElement, options: TokenSett
 		.setDesc(t(Platform.isMobileApp ? "settings.token.description.mobile" : "settings.token.description.desktop"));
 
 	const tokenStatus = tokenSetting.nameEl.createDiv("keepsidian-token-status keepsidian-hidden");
-	const statusIcon = tokenStatus.createEl("span", {
+	const statusIcon = tokenStatus.createSpan({
 		cls: "keepsidian-token-status__icon",
 	});
 	setIcon(statusIcon, "check-circle");
-	tokenStatus.createEl("span", {
+	tokenStatus.createSpan({
 		text: t("settings.token.retrieved"),
 		cls: "keepsidian-token-status__text",
 	});
@@ -82,7 +82,7 @@ export function addSyncTokenSetting(containerEl: HTMLElement, options: TokenSett
 		const retrievalSetting = new Setting(containerEl)
 			.setName(t("settings.token.guided"))
 			.setDesc("");
-		retrievalSetting.descEl.createEl("span", {
+		retrievalSetting.descEl.createSpan({
 			cls: [
 				"keepsidian-token-helper-availability",
 				options.helperInstalled ? "is-installed" : "is-missing",
@@ -107,9 +107,9 @@ export function addSyncTokenSetting(containerEl: HTMLElement, options: TokenSett
 				"aria-label": t("settings.token.viewSource"),
 			},
 		});
-		const sourceIcon = sourceLink.createEl("span", { cls: "keepsidian-token-helper-source-button__icon" });
+		const sourceIcon = sourceLink.createSpan({ cls: "keepsidian-token-helper-source-button__icon" });
 		setIcon(sourceIcon, "github");
-		sourceLink.createEl("span", { text: t("settings.token.viewSource") });
+		sourceLink.createSpan({ text: t("settings.token.viewSource") });
 
 		const githubSetting = new Setting(containerEl)
 			.setName(t("settings.token.manual"))
