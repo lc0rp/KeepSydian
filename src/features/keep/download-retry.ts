@@ -24,7 +24,7 @@ export async function retryDownload<T>(
 ): Promise<T> {
 	const now = options.now ?? Date.now;
 	const random = options.random ?? Math.random;
-	const sleep = options.sleep ?? ((ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+	const sleep = options.sleep ?? ((ms) => new Promise<void>((resolve) => window.setTimeout(resolve, ms)));
 	const started = now();
 	for (let attempt = 1; ; attempt++) {
 		options.checkCancelled();
