@@ -55,8 +55,7 @@ function renderer(
 		module: { exports: {} },
 		URL,
 		Uint8Array,
-		setTimeout,
-		clearTimeout,
+		window: { setTimeout, clearTimeout },
 		require: (id: string) => {
 			if (id === "obsidian") return { Platform: { isDesktopApp: desktop } };
 			loads.push(id);
