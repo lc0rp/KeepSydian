@@ -2,7 +2,7 @@ name: Release Keepsidian plugin
 
 on:
   push:
-    tags: ["*", "!2.1.0-beta.14", "!2.1.0-beta.15", "!2.1.0", "!2.1.1"]
+    tags: ["*", "!2.1.0-beta.14", "!2.1.0-beta.15", "!2.1.0", "!2.1.1", "!2.1.2"]
   workflow_dispatch:
     inputs:
       tag:
@@ -31,7 +31,7 @@ jobs:
       attestations: write
     env:
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
-      RELEASE_SERVER_URL: ${{ inputs.server_url || vars.KEEPSIDIAN_SERVER_URL }}
+      RELEASE_SERVER_URL: ${{ inputs.server_url }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:

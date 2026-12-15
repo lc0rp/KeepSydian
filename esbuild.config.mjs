@@ -119,7 +119,9 @@ for (const candidate of envFiles) {
 	loadEnvFile(candidate);
 }
 
-const defaultServerUrl = prod ? "https://keepsidianserver-i55qr5tvea-uc.a.run.app" : "http://localhost:8080";
+const defaultServerUrl = prod
+	? "https://sv0-1-0-beta-14-1---keepsidianserver-i55qr5tvea-uc.a.run.app"
+	: "http://localhost:8080";
 
 const resolvedServerUrl = String(process.env.KEEPSIDIAN_SERVER_URL ?? defaultServerUrl).replace(/\/$/, "");
 
