@@ -95,7 +95,10 @@ export class KeepSidianSettingsTab extends PluginSettingTab {
 			const container = this.localizedContainer(this.containerEl);
 			for (const section of this.settingsSections()) {
 				const ready = section.render(container);
-				if (ready) await ready;
+				if (ready) {
+					await ready;
+					if (!this.containerEl.contains(container)) return;
+				}
 			}
 		}
 		if (focusedRole === "language" || focusedRole === "draft-translations") {
