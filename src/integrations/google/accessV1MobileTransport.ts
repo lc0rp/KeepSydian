@@ -11,36 +11,33 @@ const OPTIONS = {
 } as const;
 
 /** Capability checks are local only; they do not attest Google/CORS compatibility. */
-export function requireMobileFetch(): void {
+export function requireMobileFetch(): typeof window {
 	try {
+		const owner = activeWindow as typeof window;
 		if (
-			[
-				globalThis.fetch,
-				globalThis.Request,
-				globalThis.Response,
-				globalThis.AbortController,
-				globalThis.TextEncoder,
-				globalThis.TextDecoder,
-			].some((value) => typeof value !== "function")
+			[owner.fetch, owner.Request, owner.Response, owner.AbortController, owner.TextEncoder, owner.TextDecoder].some(
+				(value) => typeof value !== "function"
+			)
 		)
 			throw new Error();
-		const controller = new AbortController();
-		const probe = new Request("https://android.clients.google.com/auth", {
+		const controller = new owner.AbortController();
+		const probe = new owner.Request("https://android.clients.google.com/auth", {
 			...OPTIONS,
 			method: "POST",
 			signal: controller.signal,
 		});
 		checkRequest(probe);
 		controller.abort();
-		if (!probe.signal.aborted || typeof new Response(new Uint8Array()).body?.getReader !== "function")
+		if (!probe.signal.aborted || typeof new owner.Response(new owner.Uint8Array()).body?.getReader !== "function")
 			throw new Error();
 		let rejected = false;
 		try {
-			new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array([255]));
+			new owner.TextDecoder("utf-8", { fatal: true }).decode(new owner.Uint8Array([255]));
 		} catch {
 			rejected = true;
 		}
 		if (!rejected) throw new Error();
+		return owner;
 	} catch {
 		throw new Error("Short-lived authentication requires supported mobile Fetch primitives.");
 	}
@@ -70,13 +67,13 @@ export async function mobileAccessRequest(
 ): Promise<AccessWireResponse> {
 	let controller: AbortController | undefined;
 	let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
-	let timer: ReturnType<typeof setTimeout> | undefined;
+	let clearDeadline: (() => void) | undefined;
 	let status: number | undefined;
 	let timedOut = false;
 	let streamFailed = false;
 	try {
-		requireMobileFetch();
-		const encoder = new TextEncoder();
+		const owner = requireMobileFetch();
+		const encoder = new owner.TextEncoder();
 		const backend = new URL(KEEPSIDIAN_SERVER_URL);
 		const google = url.href === "https://android.clients.google.com/auth";
 		if (
@@ -107,8 +104,8 @@ export async function mobileAccessRequest(
 			else if (/^(user-agent|host|content-length|connection|accept-encoding|cookie|origin|referer)$/i.test(name))
 				throw new Error();
 		}
-		controller = new AbortController();
-		const request = new Request(url.href, {
+		controller = new owner.AbortController();
+		const request = new owner.Request(url.href, {
 			...OPTIONS,
 			method,
 			headers: mobileHeaders,
@@ -119,14 +116,16 @@ export async function mobileAccessRequest(
 		if (request.url !== url.href || request.method !== method) throw new Error();
 		for (const [name, value] of Object.entries(mobileHeaders))
 			if (request.headers.get(name) !== value) throw new Error();
-		if (deadlineMs !== undefined)
-			timer = setTimeout(() => {
+		if (deadlineMs !== undefined) {
+			const timer = owner.setTimeout(() => {
 				timedOut = true;
 				controller?.abort();
 			}, deadlineMs);
+			clearDeadline = () => owner.clearTimeout(timer);
+		}
 		// A simple form POST can already have reached Google when CORS rejects its response.
 		// A rejection has unknown outcome and must never cause a second attempt.
-		const response = await globalThis.fetch(request);
+		const response = await owner.fetch(request);
 		if (controller.signal.aborted) throw new Error();
 		if (
 			response.redirected ||
@@ -159,7 +158,7 @@ export async function mobileAccessRequest(
 				});
 				if (controller.signal.aborted) throw new Error();
 				if (next.done) break;
-				if (!(next.value instanceof Uint8Array)) throw new Error();
+				if (!(next.value instanceof owner.Uint8Array)) throw new Error();
 				if (next.value.byteLength === 0) continue;
 				size += next.value.byteLength;
 				if (size > limit) throw new Error();
@@ -185,7 +184,7 @@ export async function mobileAccessRequest(
 			bytes,
 			retryAfterMs,
 			get text() {
-				return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+				return new owner.TextDecoder("utf-8", { fatal: true }).decode(bytes);
 			},
 		};
 	} catch {
@@ -197,7 +196,7 @@ export async function mobileAccessRequest(
 		}
 		throw new Error("Google authentication failed; it was not retried.");
 	} finally {
-		clearTimeout(timer);
+		clearDeadline?.();
 		controller?.abort();
 		try {
 			void reader?.cancel().catch(() => undefined);

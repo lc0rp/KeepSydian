@@ -72,8 +72,9 @@ function runtime(handler, overrides = {}, { enabled = true, nativeReply } = {}) 
 		},
 		...overrides,
 	};
+	context.activeWindow = context;
 	runInNewContext(enabled ? code : disabledCode, context);
-	return { api: context.module.exports, requests, loads, native };
+	return { api: context.module.exports, requests, loads, native, context };
 }
 const body = "Token=synthetic-browser&service=ac2dm";
 test("mobile uses browser UA and exact request policy; no Node/native path", async () => {
@@ -231,6 +232,7 @@ test("deadline aborts one unknown-outcome request", async () => {
 	assert.equal(r.requests[0].signal.aborted, true);
 });
 test("Google deadline aborts a stalled reader after headers and one chunk, with cancellation and no replay", async () => {
+	const cleared = [];
 	let timeout,
 		delay,
 		reads = 0,
@@ -271,9 +273,15 @@ test("Google deadline aborts a stalled reader after headers and one chunk, with 
 				delay = ms;
 				return 1;
 			},
-			clearTimeout() {},
+			clearTimeout(id) {
+				cleared.push(id);
+			},
 		}
 	);
+	r.context.activeWindow = { ...r.context };
+	r.context.setTimeout = () => assert.fail("The main window must not start the popout timer");
+	r.context.clearTimeout = () => assert.fail("The main window must not clear the popout timer");
+	r.context.fetch = () => assert.fail("The main window must not send the popout request");
 	const pending = r.api.googleAuthRequest(body);
 	const rejected = assert.rejects(pending, (error) => {
 		assert.equal(error.message, "Google authentication failed; it was not retried.");
@@ -283,8 +291,10 @@ test("Google deadline aborts a stalled reader after headers and one chunk, with 
 	await stalled;
 	assert.equal(delay, 30000);
 	assert.equal(reads, 2);
+	r.context.activeWindow = r.context;
 	timeout();
 	await rejected;
+	assert.deepEqual(cleared, [1]);
 	assert.equal(cancelled, 1);
 	assert.equal(r.requests.length, 1);
 	assert.equal(r.requests[0].signal.aborted, true);
