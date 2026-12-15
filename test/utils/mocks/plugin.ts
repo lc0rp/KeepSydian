@@ -21,6 +21,7 @@ export interface MockVaultAdapter {
 export interface MockApp {
 	vault: {
 		adapter: MockVaultAdapter;
+		getAbstractFileByPath?: (path: string) => { path: string; children: unknown[] } | null;
 		createFolder: jest.Mock<Promise<void>, [string]>;
 	};
 }
@@ -56,7 +57,10 @@ export function createMockPlugin(overrides?: Partial<MockPlugin>): MockPlugin {
 
 	const plugin: MockPlugin = {
 		app: {
-			vault: { adapter, createFolder },
+			vault: {
+				adapter, createFolder,
+				getAbstractFileByPath: (path) => path === "Keep" ? { path, children: [] } : null,
+			},
 		},
 		settings: {
 			email: "user@example.com",

@@ -1,4 +1,5 @@
 jest.mock("@app/sync-ui");
+import { TFile } from "obsidian";
 import { webcrypto } from "crypto";
 import { TextEncoder } from "util";
 import type KeepSidianPlugin from "@app/main";
@@ -424,7 +425,13 @@ it.each(["legacy", "review"] as const)(
 			premiumFeatures: { ...DEFAULT_SETTINGS.premiumFeatures, updateTitle: true, suggestTags: true },
 		};
 		Object.assign(f.plugin, { subscriptionService: { isSubscriptionActive: jest.fn(async () => true) } });
-		Object.assign(f.plugin.app.vault, { createFolder: f.adapter.mkdir });
+		Object.assign(f.plugin.app.vault, {
+			createFolder: f.adapter.mkdir,
+			getAbstractFileByPath: (path: string) => ({
+				path, children: [Object.assign(new TFile(), { path: "Keep/My Manual Title.md", extension: "md" })],
+			}),
+			read: (file: TFile) => f.adapter.read(file.path),
+		});
 		Object.assign(f.adapter, { stat: jest.fn(async () => ({ ctime: 1, mtime: 1, size: 100, type: "file" })) });
 		f.stored.set("Keep/My Manual Title.md", current.text!);
 		const fetch = jest

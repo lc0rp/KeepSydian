@@ -6,6 +6,7 @@ jest.mock("@integrations/server/keepDeletions", () => ({
 jest.mock("@app/logging", () => ({ logSync: jest.fn().mockResolvedValue(undefined) }));
 
 import { TFile } from "obsidian";
+import { loadedFolder } from "./local-deletions/support";
 import { logSync } from "@app/logging";
 import type KeepSidianPlugin from "@app/main";
 import { buildDeletionPlan, executeReviewedDeletions } from "../../../../src/features/keep/deletions";
@@ -23,7 +24,9 @@ function setup() {
 	const contents = new Map<TFile, string>();
 	const vault = {
 		getMarkdownFiles: jest.fn(() => [...files.values()]),
-		getAbstractFileByPath: jest.fn((path: string) => files.get(path) ?? null),
+		getRoot: jest.fn(() => loadedFolder("", files.values())),
+		getAbstractFileByPath: jest.fn((path: string) => files.get(path) ??
+			([...files.keys()].some((key) => key.startsWith(path + "/")) ? loadedFolder(path, files.values()) : null)),
 		read: jest.fn(async (file: TFile) => contents.get(file) ?? ""),
 		trash: jest.fn(),
 		delete: jest.fn(),
@@ -33,7 +36,7 @@ function setup() {
 	const cancel = jest.fn();
 	const plugin = { app: { vault, fileManager: { trashFile } }, settings, throwIfSyncCancelled: cancel } as unknown as KeepSidianPlugin;
 	const add = (path: string, content: string) => {
-		const file = Object.assign(new TFile(), { path, basename: path.split("/").pop()!.replace(/\.md$/, ""), extension: "md" });
+		const file = Object.assign(new TFile(), { path, basename: path.split("/").pop()!.replace(/\.md$/, ""), extension: path.split(".").pop() });
 		files.set(path, file);
 		contents.set(file, content);
 		return file;
@@ -47,8 +50,9 @@ beforeEach(() => {
 });
 
 it("plans only previously synced identities in scope; renamed notes still match", async () => {
-	const { plugin, add } = setup();
+	const { plugin, add, vault, settings } = setup();
 	add("Keep/Nested/Renamed.md", body("one"));
+	const attachment = add("Keep/Nested/Attachment.txt", body("one"));
 	add("Keep/Active.md", body("active"));
 	add("Keep/Never synced.md", body("two", false));
 	add("Keep/Different title.md", "Unrelated local note");
@@ -64,6 +68,17 @@ it("plans only previously synced identities in scope; renamed notes still match"
 	});
 	expect(plan.entries[0].meta?.detail).toContain("Attachments are retained");
 	expect(plan.entries[0].meta?.detail).toContain("permanent");
+	expect(vault.read).not.toHaveBeenCalledWith(attachment);
+	expect(vault.getMarkdownFiles).not.toHaveBeenCalled();
+	expect(vault.getRoot).not.toHaveBeenCalled();
+	settings.saveLocation = "/Keep/Nested/";
+	expect((await buildDeletionPlan(plugin)).entries).toEqual(plan.entries);
+	expect(vault.getAbstractFileByPath).toHaveBeenCalledWith("Keep/Nested");
+	settings.saveLocation = "/";
+	expect((await buildDeletionPlan(plugin)).entries.map((entry) => entry.path).sort()).toEqual([
+		"Keep/Nested/Renamed.md", "KeepOther/Outside.md",
+	]);
+	expect(vault.getRoot).toHaveBeenCalledTimes(1);
 });
 
 it("does not guess between duplicate local identities", async () => {
@@ -77,6 +92,14 @@ it("does not request deletion evidence for a vault with no previously synced not
 	const { plugin, add } = setup();
 	add("Keep/Unrelated.md", body("one", false));
 	expect((await buildDeletionPlan(plugin)).entries).toEqual([]);
+	expect(fetchDeleted).not.toHaveBeenCalled();
+	plugin.settings.saveLocation = "Unavailable";
+	await expect(buildDeletionPlan(plugin)).rejects.toThrow("not loaded");
+	plugin.settings.saveLocation = "Keep/{note.year}";
+	add("Keep/2024/Archived.md", body("two"));
+	add("Keep/{note.year}/Literal.md", body("one"));
+	expect((await buildDeletionPlan(plugin)).entries).toEqual([]);
+	expect(logSync).toHaveBeenCalledWith(plugin, expect.stringContaining("sync folder pattern"));
 	expect(fetchDeleted).not.toHaveBeenCalled();
 });
 
@@ -127,7 +150,7 @@ it("aborts the entire deletion preflight when a later selected file changed", as
 	expect(vault.trash).not.toHaveBeenCalled();
 });
 
-it.each(["restored", "network", "account", "folder", "moved", "replaced", "canceled"])(
+it.each(["restored", "network", "account", "folder", "moved", "moved-during-read", "replaced", "canceled"])(
 	"fails closed when the reviewed plan is no longer safe: %s",
 	async (change) => {
 		const { plugin, add, vault, trashFile, settings, files, cancel } = setup();
@@ -138,6 +161,12 @@ it.each(["restored", "network", "account", "folder", "moved", "replaced", "cance
 		if (change === "account") settings.email = "another@example.com";
 		if (change === "folder") settings.saveLocation = "Other";
 		if (change === "moved") { files.delete(file.path); file.path = "Keep/Moved.md"; files.set(file.path, file); }
+		if (change === "moved-during-read") {
+			vault.read.mockResolvedValueOnce(body("one")).mockImplementationOnce(async () => {
+				file.path = "Other/One.md";
+				return body("one");
+			});
+		}
 		if (change === "replaced") add(file.path, body("one"));
 		if (change === "canceled") cancel.mockImplementation(() => { throw new Error("canceled"); });
 		await expect(executeReviewedDeletions(plugin, prepared, new Set([prepared.entries[0].id]))).rejects.toThrow();

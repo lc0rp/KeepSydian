@@ -123,6 +123,9 @@ it("ignores unrelated outside copies and unreadable files during membership scan
 	fixture.remove("Keep/a.md");
 	expect((await buildLocalDeletionPlan(fixture.plugin)).candidates).toHaveLength(1);
 	expect(fixture.stored.get("Other/copy.txt")).toBe(noteText("a"));
+	expect(fixture.vault.getFiles).not.toHaveBeenCalled();
+	expect(fixture.vault.getRoot).not.toHaveBeenCalled();
+	expect(fixture.vault.getAbstractFileByPath).toHaveBeenCalledWith("Keep");
 });
 
 it.each(["offline", "watcher", "obsidian"])("proposes %s absence with the same label and selection semantics", async (kind) => {
@@ -208,7 +211,7 @@ it("does not adopt a previous folder's index on restart", async () => {
 	expect(await decodeLedger(fixture.stored.get(METADATA)!)).toMatchObject({ version: 2, scope: "Other", records: [] });
 });
 
-it.each(["unreadable", "oversize", "malformed", "unstable", "filtered", "missing-root"])("offers no removals for an %s folder scan", async (reason) => {
+it.each(["unreadable", "oversize", "malformed", "unstable", "filtered", "nested-filtered", "folder-filtered", "unloaded", "missing-root"])("offers no removals for an %s folder scan", async (reason) => {
 	await absent("a"); jest.mocked(api.requestKeepTrash).mockClear();
 	fixture.put("Keep/check.txt", reason === "malformed" ? "---\nGoogleKeepUrl: invalid\n---\ntext" : "text");
 	const read = fixture.vault.adapter.read.getMockImplementation()!;
@@ -225,6 +228,16 @@ it.each(["unreadable", "oversize", "malformed", "unstable", "filtered", "missing
 			? { type: "file", size: MAX_SCAN_FILE_BYTES + 1, ctime: 1, mtime: 1 } : stat(path));
 	}
 	if (reason === "filtered") fixture.vault.adapter.list.mockResolvedValue({ files: [], folders: [] });
+	if (reason === "nested-filtered") {
+		fixture.put("Keep/nested/renamed.txt", noteText("a"));
+		const list = fixture.vault.adapter.list.getMockImplementation()!;
+		fixture.vault.adapter.list.mockImplementation(async (path) => path === "Keep/nested" ? { files: [], folders: [] } : list(path));
+	}
+	if (reason === "folder-filtered") {
+		fixture.put("Keep/nested/.hidden/renamed.txt", noteText("a"));
+		fixture.vault.adapter.list.mockResolvedValue({ files: ["Keep/check.txt"], folders: [] });
+	}
+	if (reason === "unloaded") fixture.vault.getAbstractFileByPath.mockReturnValue(null);
 	if (reason === "missing-root") fixture.folders.delete("Keep");
 	const plan = await buildLocalDeletionPlan(fixture.plugin);
 	expect(plan.hasBlockingConflicts).toBe(true);

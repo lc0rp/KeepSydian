@@ -30,8 +30,8 @@ function setup() {
 	const trashFile = jest.fn(async (_file: TFile) => undefined);
 	Object.assign(mock.app, { fileManager: { trashFile } });
 	Object.assign(mock.app.vault, {
-		getMarkdownFiles: jest.fn(() => [file]),
-		getAbstractFileByPath: jest.fn(() => file),
+		getAbstractFileByPath: jest.fn((path: string) =>
+			path === "Keep" ? { path, children: [file] } : path === file.path ? file : null),
 		read: jest.fn(async () => `---\nGoogleKeepUrl: "${url}"\nKeepSidianLastSyncedDate: "${checkpoint}"\n---\nOriginal`),
 	});
 	const plugin = Object.assign(mock, {

@@ -4,6 +4,9 @@ import type { SyncPlanEntry } from "@types";
 import type { SyncCallbacks } from "./sync";
 import { logSync } from "@app/logging";
 import { uiEn } from "../../lang/ui-en";
+import { loadedScopeFiles } from "./local-deletions/scan";
+import { deletionScope } from "./local-deletions/state";
+import { resolveLogBaseFolder } from "@services/note-path-resolver";
 import { normalizePathSafe } from "@services/paths";
 import { canonicalKeepUrl, fetchDeletedKeepUrls } from "@integrations/server/keepDeletions";
 import { extractFrontmatter, getFrontmatterStringValue } from "./domain/note";
@@ -29,7 +32,7 @@ export interface PreparedDeletions {
 }
 
 function rootFolder(plugin: KeepSidianPlugin): string {
-	return normalizePathSafe(plugin.settings.saveLocation).replace(/^\/+|\/+$/g, "");
+	return deletionScope(normalizePathSafe(plugin.settings.saveLocation));
 }
 
 function accountEmail(plugin: KeepSidianPlugin): string {
@@ -57,11 +60,19 @@ export async function buildDeletionPlan(plugin: KeepSidianPlugin): Promise<Prepa
 		entries: [],
 		candidates: [],
 	};
+	// A date or title pattern does not authorize deletion across its static prefix.
+	const scope = prepared.rootFolder;
+	if (scope.includes("{") && resolveLogBaseFolder(plugin.app, plugin.settings) !== scope) {
+		await logSync(plugin, "Skipped local deletion review because the sync folder pattern has no single loaded folder.");
+		return prepared;
+	}
 	const byUrl = new Map<string, DeletionCandidate[]>();
-	for (const file of plugin.app.vault.getMarkdownFiles?.() ?? []) {
+	const files = loadedScopeFiles(plugin.app.vault, scope, (path, folder) => !folder || isInScope(path, scope));
+	for (const file of files) {
 		plugin.throwIfSyncCancelled?.();
-		const path = normalizePathSafe(file.path);
-		if (!isInScope(path, prepared.rootFolder)) continue;
+		if (file.extension.toLowerCase() !== "md") continue;
+		const path = file.path;
+		if (!isInScope(path, scope)) continue;
 		const content = await plugin.app.vault.read(file);
 		const keepUrl = syncedKeepUrl(content);
 		if (!keepUrl) continue;
@@ -122,7 +133,8 @@ export async function executeReviewedDeletions(
 			throw new Error("A selected note is no longer reported as deleted in Google Keep. Prepare the sync plan again.");
 		}
 		const file = plugin.app.vault.getAbstractFileByPath(candidate.path);
-		if (!(file instanceof TFile) || file !== candidate.file || await plugin.app.vault.read(file) !== candidate.content) {
+		if (!(file instanceof TFile) || file !== candidate.file || await plugin.app.vault.read(file) !== candidate.content ||
+			file.path !== candidate.path || plugin.app.vault.getAbstractFileByPath(candidate.path) !== file) {
 			throw new Error("A note selected for deletion changed or moved after review. Prepare the sync plan again.");
 		}
 		return file;
