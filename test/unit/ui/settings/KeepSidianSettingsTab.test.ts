@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-import { App, PluginSettingTab, Notice, Platform } from "obsidian";
+import { App, PluginSettingTab, Notice, Platform, Setting, requireApiVersion } from "obsidian";
 import { KeepSidianSettingsTab } from "../../../../src/ui/settings/KeepSidianSettingsTab";
 import KeepSidianPlugin from "../../../../src/main";
 import { SubscriptionService } from "services/subscription";
@@ -123,6 +123,7 @@ const createElImpl = function createEl(
 // Mock obsidian
 jest.mock("obsidian", () => ({
 	...jest.requireActual("obsidian"),
+	requireApiVersion: jest.fn(() => false),
 	requestUrl: jest.fn(),
 	Notice: jest.fn(),
 	setIcon: jest.fn(),
@@ -232,6 +233,19 @@ describe("KeepSidianSettingsTab", () => {
 		const spyAddSubscriptionSettings = jest.spyOn(settingsTabInternals, "addSubscriptionSettings");
 		const spyAddSupportSection = jest.spyOn(settingsTabInternals, "addSupportSection");
 
+		const definitions = settingsTab.getSettingDefinitions();
+		expect(plugin.subscriptionService.isSubscriptionActive).not.toHaveBeenCalled();
+		expect(definitions.flatMap(({ name, aliases }) => [name, ...aliases])).toEqual(
+			expect.arrayContaining([
+				"Interface language",
+				"Email",
+				"Sync token",
+				"Note filename",
+				"Sync interval (hours)",
+				"Supporter key",
+			])
+		);
+
 		await settingsTabInternals.renderSettings();
 
 		expect(spyAddEmailSetting).toHaveBeenCalled();
@@ -261,6 +275,25 @@ describe("KeepSidianSettingsTab", () => {
 			"Wizard downloaded. The wizard opens a web browser, guides you through sign-in and gets your token. You need to download a small open-source tool first."
 		);
 		expect(guidedRetrieval?.textContent).not.toContain("[object DocumentFragment]");
+
+		// Simulate the host rebuilding its rows on update(), then compare with legacy display.
+		const update = jest.fn(() => {
+			settingsTab.containerEl.empty();
+			for (const definition of settingsTab.getSettingDefinitions()) {
+				definition.render(new Setting(settingsTab.containerEl).setName(definition.name));
+			}
+		});
+		Object.assign(settingsTab, { update });
+		jest.mocked(requireApiVersion).mockReturnValueOnce(true);
+		await settingsTabInternals.renderSettings();
+		expect(update).toHaveBeenCalledTimes(1);
+		expect(settingsTab.containerEl.querySelectorAll(".keepsidian-localized-settings > hr")).toHaveLength(4);
+		expect(settingsTab.containerEl.querySelector(".setting-item .setting-item")).toBeNull();
+		expect(
+			Array.from(settingsTab.containerEl.querySelectorAll(".setting-item-name")).map(
+				(element) => element.firstChild?.textContent ?? element.textContent
+			)
+		).toEqual(settingNames);
 	});
 
 	test("should hide helper retrieval on mobile", async () => {
