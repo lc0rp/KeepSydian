@@ -2,6 +2,8 @@
 const GOOGLE_URL = "https://android.clients.google.com/auth";
 const FAILURE = "Google authentication failed; it was not retried.";
 
+declare const Capacitor: unknown;
+
 interface NativeHost {
 	isLoggingEnabled: boolean;
 	getPlatform(): string;
@@ -10,7 +12,7 @@ interface NativeHost {
 }
 
 function nativeHost(): NativeHost {
-	const value = (globalThis as typeof globalThis & { Capacitor?: unknown }).Capacitor;
+	const value = Capacitor;
 	if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error();
 	const host = value as NativeHost;
 	if (

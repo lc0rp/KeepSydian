@@ -19,7 +19,7 @@ export function storedLocalBaseline(content: string): string | undefined {
 
 export async function digest(bytes: Uint8Array): Promise<string> {
 	// A byte view also works with older crypto implementations across JS realms.
-	const hash = await globalThis.crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
+	const hash = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
 	return `sha256:${Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
 }
 
@@ -38,7 +38,7 @@ function canonicalProperties(value: unknown): unknown {
 
 export async function localStateBaseline(adapter: LocalAdapter, path: string, content: string, acknowledgedMedia?: MediaBaseline, format: BaselineFormat = "semantic"): Promise<string | undefined> {
 	try {
-		if (!globalThis.crypto?.subtle) return undefined;
+		if (typeof crypto === "undefined" || !crypto?.subtle) return undefined;
 		const [frontmatter, body, properties] = extractFrontmatter(content);
 		let userProperties = frontmatter.replace(/^(?:KeepSidian(?:PendingUpload|RemoteBaseline|LocalBaseline|RemoteRevision|LastSyncedDate)|GoogleKeep(?:CreatedDate|UpdatedDate)):[^\r\n]*(?:\r?\n|$)/gm, "").trim();
 		if (format !== "legacy-timestamps") {
