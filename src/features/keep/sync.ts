@@ -1,7 +1,7 @@
 import { CONFLICT_FILE_SUFFIX } from "./constants";
 import { localEnrichmentSnapshot } from "./enrichment/state";
 import { t } from "../../lang/ui";
-import { Notice, getAllTags } from "obsidian";
+import { type MetadataCache, Notice } from "obsidian";
 import type KeepSidianPlugin from "@app/main";
 import {
 	normalizeNote,
@@ -642,7 +642,7 @@ async function buildImportSyncPlanBase(
 		const requestedFeatureFlags =
 			options === undefined
 				? undefined
-				: convertOptionsToFeatureFlags(options, options.limitToExistingTags ? vaultTagNames(plugin) : undefined);
+				: resolveFeatureFlags(plugin, options);
 		const dateWindow = resolveDownloadDateWindow(downloadScope, getLastSuccessfulSyncDate(plugin), startedAt);
 		// Free GET preparation is already replay-safe and needs no premium probe.
 		const epoch = options === undefined ? undefined : await getReplayEpoch(email, token);
@@ -850,10 +850,7 @@ export async function importGoogleKeepNotesWithOptions(
 	callbacks?: SyncCallbacks,
 	downloadScope?: DownloadScope
 ): Promise<number> {
-	const featureFlags = convertOptionsToFeatureFlags(
-		options,
-		options.limitToExistingTags ? vaultTagNames(plugin) : undefined
-	);
+	const featureFlags = resolveFeatureFlags(plugin, options);
 	const { email, token } = plugin.settings;
 	const supporterKey = plugin.settings.supporterKeyConfigured ? (plugin.settings.supporterKey ?? "") : undefined;
 	return await importGoogleKeepNotesBase(
@@ -869,13 +866,23 @@ export async function importGoogleKeepNotesWithOptions(
 	);
 }
 
-function vaultTagNames(plugin: KeepSidianPlugin): string[] {
+function resolveFeatureFlags(plugin: KeepSidianPlugin, options: NoteImportOptions): PremiumFeatureFlags {
+	if (!options.suggestTags || !options.limitToExistingTags) return convertOptionsToFeatureFlags(options);
+
+	// The opt-in vocabulary is vault-wide. Obsidian's aggregate index is not
+	// declared on every MetadataCache version, so check it before using it.
+	const cache: MetadataCache & { getTags?: () => unknown } = plugin.app.metadataCache;
+	const unavailable = new Error("The vault tag index is unavailable. Retry after indexing or turn off tag suggestions.");
+	if (typeof cache?.getTags !== "function") throw unavailable;
+	const counts = cache.getTags();
+	if (!counts || typeof counts !== "object" || Object.prototype.toString.call(counts) !== "[object Object]") throw unavailable;
 	const tags = new Set<string>();
-	for (const file of plugin.app.vault.getMarkdownFiles()) {
-		const cache = plugin.app.metadataCache.getFileCache(file);
-		if (cache) for (const tag of getAllTags(cache) ?? []) tags.add(tag.replace(/^#/, ""));
+	for (const [key, count] of Object.entries(counts)) {
+		const tag = key.replace(/^#/, "");
+		if (!tag || typeof count !== "number" || !Number.isSafeInteger(count) || count < 0) throw unavailable;
+		if (count > 0) tags.add(tag);
 	}
-	return [...tags].sort();
+	return convertOptionsToFeatureFlags(options, [...tags].sort());
 }
 
 export function convertOptionsToFeatureFlags(options: NoteImportOptions, existingTags?: string[]): PremiumFeatureFlags {

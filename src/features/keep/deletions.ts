@@ -1,8 +1,13 @@
-import { TFile } from "obsidian";
+import { TFile, type Vault } from "obsidian";
+import { t } from "../../lang/ui";
 import type KeepSidianPlugin from "@app/main";
 import type { SyncPlanEntry } from "@types";
 import type { SyncCallbacks } from "./sync";
 import { logSync } from "@app/logging";
+import { uiEn } from "../../lang/ui-en";
+import { loadedScopeFiles } from "./local-deletions/scan";
+import { deletionScope } from "./local-deletions/state";
+import { resolveLogBaseFolder } from "@services/note-path-resolver";
 import { normalizePathSafe } from "@services/paths";
 import { canonicalKeepUrl, fetchDeletedKeepUrls } from "@integrations/server/keepDeletions";
 import { extractFrontmatter, getFrontmatterStringValue } from "./domain/note";
@@ -28,7 +33,7 @@ export interface PreparedDeletions {
 }
 
 function rootFolder(plugin: KeepSidianPlugin): string {
-	return normalizePathSafe(plugin.settings.saveLocation).replace(/^\/+|\/+$/g, "");
+	return deletionScope(normalizePathSafe(plugin.settings.saveLocation));
 }
 
 function accountEmail(plugin: KeepSidianPlugin): string {
@@ -56,11 +61,19 @@ export async function buildDeletionPlan(plugin: KeepSidianPlugin): Promise<Prepa
 		entries: [],
 		candidates: [],
 	};
+	// A date or title pattern does not authorize deletion across its static prefix.
+	const scope = prepared.rootFolder;
+	if (scope.includes("{") && resolveLogBaseFolder(plugin.app, plugin.settings) !== scope) {
+		await logSync(plugin, "Skipped local deletion review because the sync folder pattern has no single loaded folder.");
+		return prepared;
+	}
 	const byUrl = new Map<string, DeletionCandidate[]>();
-	for (const file of plugin.app.vault.getMarkdownFiles?.() ?? []) {
+	const files = loadedScopeFiles(plugin.app.vault, scope, (path, folder) => !folder || isInScope(path, scope));
+	for (const file of files) {
 		plugin.throwIfSyncCancelled?.();
-		const path = normalizePathSafe(file.path);
-		if (!isInScope(path, prepared.rootFolder)) continue;
+		if (file.extension.toLowerCase() !== "md") continue;
+		const path = file.path;
+		if (!isInScope(path, scope)) continue;
 		const content = await plugin.app.vault.read(file);
 		const keepUrl = syncedKeepUrl(content);
 		if (!keepUrl) continue;
@@ -91,10 +104,20 @@ export async function buildDeletionPlan(plugin: KeepSidianPlugin): Promise<Prepa
 			selectable: true,
 			selected: true,
 			selectionLocked: false,
-			meta: { detail: "Deleted in Google Keep. Move this previously synced note to Obsidian's .trash folder. Uncheck to keep it. Attachments are retained." },
+			meta: { detail: uiEn["deletion.detail"] },
 		});
 	}
 	return prepared;
+}
+
+function requireRecoverableTrash(vault: Vault & { getConfig?: (key: string) => unknown }): void {
+	let preference: unknown;
+	try {
+		preference = vault.getConfig?.("trashOption");
+	} catch {
+		throw new Error(t("deletion.trashRequired"));
+	}
+	if (preference !== "system" && preference !== "local") throw new Error(t("deletion.trashRequired"));
 }
 
 /** Revalidate all selected deletions before any are applied, then check locally again per file. */
@@ -121,7 +144,8 @@ export async function executeReviewedDeletions(
 			throw new Error("A selected note is no longer reported as deleted in Google Keep. Prepare the sync plan again.");
 		}
 		const file = plugin.app.vault.getAbstractFileByPath(candidate.path);
-		if (!(file instanceof TFile) || file !== candidate.file || await plugin.app.vault.read(file) !== candidate.content) {
+		if (!(file instanceof TFile) || file !== candidate.file || await plugin.app.vault.read(file) !== candidate.content ||
+			file.path !== candidate.path || plugin.app.vault.getAbstractFileByPath(candidate.path) !== file) {
 			throw new Error("A note selected for deletion changed or moved after review. Prepare the sync plan again.");
 		}
 		return file;
@@ -137,13 +161,17 @@ export async function executeReviewedDeletions(
 		try {
 			const file = await checkCandidate(candidate);
 			checkContext();
-			// Use recoverable local trash on every platform. Never remove attachments
-			// or fall back to permanent deletion if the trash operation fails.
-			await plugin.app.vault.trash(file, false);
+			// Obsidian 1.6.5 may lack the preference-aware API. Never retry via Vault.
+			if (typeof plugin.app.fileManager?.trashFile !== "function") {
+				throw new Error(t("deletion.trashUnavailable"));
+			}
+			// trashFile permanently deletes for "none". Check after all awaits for each note.
+			requireRecoverableTrash(plugin.app.vault);
+			await plugin.app.fileManager.trashFile(file);
 			deleted += 1;
 			callbacks?.onEntrySettled?.(candidate.entryId, true);
 			callbacks?.reportProgress?.();
-			await logSync(plugin, `Deleted from Obsidian (moved to .trash): ${candidate.path}`);
+			await logSync(plugin, `Deleted from Obsidian: ${candidate.path}`);
 		} catch (error) {
 			callbacks?.onEntrySettled?.(candidate.entryId, false);
 			throw error;

@@ -132,17 +132,20 @@ it.each([
 	expect(scan.identities.get(keepUrl("a"))).toEqual([path]);
 });
 
-it("uses the actual logger root when the membership scope is the vault root", async () => {
-	fixture.plugin.settings.saveLocation = "";
+it.each(["", "/Some Folder/Synced/"])("uses the actual logger root for the configured scope '%s'", async (location) => {
+	fixture.plugin.settings.saveLocation = location;
+	const prefix = location.replace(/^\//, "");
 	const logPath = await prepareLog();
-	fixture.put("root-note.md", noteText("a"));
-	fixture.put("Archive/_KeepSidianLogs/user.txt", noteText("b"));
+	fixture.put(prefix + "root-note.md", noteText("a"));
+	fixture.put(prefix + "Archive/_KeepSidianLogs/user.txt", noteText("b"));
 	const scan = await fixture.ledger.scan();
 	expect(scan.complete).toBe(true);
 	if (!scan.complete) throw new Error(scan.reason);
 	expect(scan.paths.has(logPath)).toBe(false);
-	expect(scan.identities.get(keepUrl("a"))).toEqual(["root-note.md"]);
-	expect(scan.identities.get(keepUrl("b"))).toEqual(["Archive/_KeepSidianLogs/user.txt"]);
+	expect(scan.identities.get(keepUrl("a"))).toEqual([prefix + "root-note.md"]);
+	expect(scan.identities.get(keepUrl("b"))).toEqual([prefix + "Archive/_KeepSidianLogs/user.txt"]);
+	expect(fixture.vault.getRoot).toHaveBeenCalledTimes(location ? 0 : 2);
+	expect(fixture.vault.getFiles).not.toHaveBeenCalled();
 });
 
 it("still rejects a user-file change during a scan that also writes logs", async () => {

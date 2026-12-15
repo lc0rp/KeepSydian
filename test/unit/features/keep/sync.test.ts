@@ -1,7 +1,6 @@
 jest.mock("obsidian", () => ({
 	requestUrl: jest.fn(),
 	parseYaml: jest.requireActual("../../../mocks/obsidian").parseYaml,
-	getAllTags: jest.fn(() => []),
 	normalizePath: jest.fn((path: string) => path.replace(/\\/g, "/").replace(/\/+/g, "/")),
 	Notice: jest.fn(),
 }));
@@ -60,7 +59,7 @@ describe("Google Keep Import Functions", () => {
 				embedImportedImages: false,
 			},
 			app: {
-				metadataCache: { getFileCache: jest.fn() },
+				metadataCache: { getTags: jest.fn(() => ({})) },
 				vault: {
 					getMarkdownFiles: jest.fn(() => []),
 					getConfig: getVaultConfigMock,
@@ -383,8 +382,24 @@ describe("Google Keep Import Functions", () => {
 			expect(Notice).toHaveBeenCalledWith(expect.stringContaining("AI suggestions failed for 1 note."), 10_000);
 		});
 
-		it("serializes vault-wide restrictions including an empty permitted set", () => {
-			const options = { suggestTags: true, limitToExistingTags: true } as NoteImportOptions;
+		it("serializes vault-wide restrictions including an empty permitted set", async () => {
+			const options = { suggestTags: true, limitToExistingTags: true };
+			const getTags = jest.fn().mockReturnValue({});
+			Object.assign(mockPlugin.app, { metadataCache: { getTags } });
+			await importGoogleKeepNotesWithOptions(mockPlugin, options);
+			expect(getTags).toHaveBeenCalledTimes(1);
+			getTags.mockClear();
+			await importGoogleKeepNotesWithOptions(mockPlugin, { ...options, suggestTags: false });
+			await buildImportSyncPlan(mockPlugin, { ...options, limitToExistingTags: false });
+			expect(getTags).not.toHaveBeenCalled();
+			expect(mockPlugin.app.vault.getMarkdownFiles).not.toHaveBeenCalled();
+			for (const metadataCache of [{}, { getTags: () => null }, { getTags: () => ({ "#work": "bad" }) }]) {
+				Object.assign(mockPlugin.app, { metadataCache });
+				jest.mocked(requestUrl).mockClear();
+				await expect(buildImportSyncPlan(mockPlugin, options)).rejects.toThrow("vault tag");
+				await expect(importGoogleKeepNotesWithOptions(mockPlugin, options)).rejects.toThrow("vault tag");
+				expect(requestUrl).not.toHaveBeenCalled();
+			}
 			expect(convertOptionsToFeatureFlags(options, ["work", "project"]).suggest_tags?.restrict_tags).toEqual([
 				"work",
 				"project",

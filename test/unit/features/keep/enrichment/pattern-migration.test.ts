@@ -4,6 +4,8 @@ jest.mock("@app/logging", () => ({
 	flushLogSync: jest.fn().mockResolvedValue(undefined),
 	prepareSyncLog: jest.fn().mockResolvedValue(true),
 }));
+import { TFile } from "obsidian";
+import { loadedFolder } from "../local-deletions/support";
 import { webcrypto } from "node:crypto";
 import { TextEncoder } from "node:util";
 import type KeepSidianPlugin from "@app/main";
@@ -67,6 +69,9 @@ async function fixture(pattern: string, ai = true) {
 			};
 		}),
 	};
+	const loaded = (path: string) => loadedFolder(path, [...disk.keys()].map((key) =>
+		Object.assign(new TFile(), { path: key, extension: key.split(".").pop() })
+	), directories);
 	const metadataCache = { getFileCache: jest.fn(() => null as { frontmatter?: Record<string, unknown> } | null) };
 	const plugin = {
 		settings: {
@@ -86,7 +91,8 @@ async function fixture(pattern: string, ai = true) {
 				configDir: ".obsidian",
 				createFolder: mkdir,
 				read: async (file: { path: string }) => adapter.read(file.path),
-				getMarkdownFiles: () => [...disk.keys()].filter((path) => path.endsWith(".md")).map((path) => ({ path })),
+				getAbstractFileByPath: (path: string) => directories.has(path) ? loaded(path) : null,
+				getRoot: () => loaded(""),
 			},
 			metadataCache,
 		},

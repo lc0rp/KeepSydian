@@ -27,11 +27,13 @@ function setup() {
 	mock.app.vault.adapter.write.mockImplementation(async (path, content) => { stored.set(path, content); });
 	mock.app.vault.createFolder.mockImplementation(async (path) => { folders.add(path); });
 	const file = Object.assign(new TFile(), { path: "Keep/Gone.md", basename: "Gone", extension: "md" });
-	const vault = Object.assign(mock.app.vault, {
-		getMarkdownFiles: jest.fn(() => [file]),
-		getAbstractFileByPath: jest.fn(() => file),
+	const trashFile = jest.fn(async (_file: TFile) => undefined);
+	Object.assign(mock.app, { fileManager: { trashFile } });
+	Object.assign(mock.app.vault, {
+		getConfig: jest.fn(() => "system"),
+		getAbstractFileByPath: jest.fn((path: string) =>
+			path === "Keep" ? { path, children: [file] } : path === file.path ? file : null),
 		read: jest.fn(async () => `---\nGoogleKeepUrl: "${url}"\nKeepSidianLastSyncedDate: "${checkpoint}"\n---\nOriginal`),
-		trash: jest.fn(async (_file: TFile, _system: boolean) => undefined),
 	});
 	const plugin = Object.assign(mock, {
 		settings: { ...DEFAULT_SETTINGS, email: "test@example.com", token: "token", saveLocation: "Keep",
@@ -53,54 +55,56 @@ function setup() {
 	});
 	const importSelected = jest.spyOn(imports, "importSelectedGoogleKeepNotes").mockResolvedValue(1);
 	const fetchDeleted = jest.spyOn(deletionsApi, "fetchDeletedKeepUrls").mockResolvedValue(new Set([url]));
-	return { plugin, vault, notes, importSelected, fetchDeleted };
+	return { plugin, trashFile, notes, importSelected, fetchDeleted };
 }
 
 beforeEach(() => jest.restoreAllMocks());
 
 it("counts a deletion, suppresses its stale import, and respects non-supporter deselection", async () => {
-	const { plugin, vault, notes, importSelected, fetchDeleted } = setup();
+	const { plugin, trashFile, notes, importSelected, fetchDeleted } = setup();
 	const prepared = (await buildManualSyncPlan(plugin, "import"))!;
 	expect(prepared.plan).toMatchObject({ selectedCount: 2, actionableCount: 2,
 		counts: { Create: 1, "Delete from Obsidian": 1 } });
 	expect(prepared.plan.entries.map((entry) => entry.action)).toEqual(["create", "delete"]);
 	expect(prepared.plan.entries[1].selectionLocked).toBe(false);
-	expect(vault.trash).not.toHaveBeenCalled();
+	expect(trashFile).not.toHaveBeenCalled();
 	expect(plugin.settings.keepSidianLastSuccessfulSyncDate).toBe(checkpoint);
 	prepared.plan.entries[1].selected = false;
 	await expect(runPreparedSyncPlan(plugin, prepared, String, jest.fn())).resolves.toEqual({});
-	expect(vault.trash).not.toHaveBeenCalled();
+	expect(trashFile).not.toHaveBeenCalled();
 	expect(fetchDeleted).toHaveBeenCalledTimes(1);
 	expect(importSelected).toHaveBeenCalledWith(plugin, [notes[0]], expect.any(Object), undefined, ["import:0"]);
 	expect(plugin.settings.keepSidianLastSuccessfulSyncDate).toBe(completionDate);
 });
 
 it("executes a reviewed deletion with the right ID, without importing its stale snapshot", async () => {
-	const { plugin, vault, notes, importSelected } = setup();
+	const { plugin, trashFile, notes, importSelected } = setup();
 	const prepared = (await buildManualSyncPlan(plugin, "import"))!;
 	const onEntrySettled = jest.fn();
 	await runPreparedSyncPlan(plugin, prepared, String, jest.fn(), { onEntrySettled });
-	expect(vault.trash).toHaveBeenCalledWith(expect.objectContaining({ path: "Keep/Gone.md" }), false);
+	expect(trashFile).toHaveBeenCalledWith(expect.objectContaining({ path: "Keep/Gone.md" }));
 	expect(onEntrySettled).toHaveBeenCalledWith("delete:Keep/Gone.md", true);
 	expect(importSelected).toHaveBeenCalledWith(plugin, [notes[0]], expect.any(Object), undefined, ["import:0"]);
 });
 
-it("retains the checkpoint and performs no writes when remote deletion revalidation fails", async () => {
-	const { plugin, vault, importSelected, fetchDeleted } = setup();
+it.each(["remote revalidation", "Obsidian trash", "permanent preference"])("retains the checkpoint and skips imports when %s fails", async (failure) => {
+	const { plugin, trashFile, importSelected, fetchDeleted } = setup();
 	const prepared = (await buildManualSyncPlan(plugin, "import"))!;
-	fetchDeleted.mockResolvedValue(new Set());
+	if (failure === "remote revalidation") fetchDeleted.mockResolvedValue(new Set());
+	else if (failure === "permanent preference") Object.assign(plugin.app.vault, { getConfig: () => "none" });
+	else trashFile.mockRejectedValue(new Error("read-only"));
 	await expect(runPreparedSyncPlan(plugin, prepared, String, jest.fn())).resolves.toEqual({ failed: true });
-	expect(vault.trash).not.toHaveBeenCalled();
+	expect(trashFile).toHaveBeenCalledTimes(failure === "Obsidian trash" ? 1 : 0);
 	expect(importSelected).not.toHaveBeenCalled();
 	expect(plugin.settings.keepSidianLastSuccessfulSyncDate).toBe(checkpoint);
 });
 
 it("does not check or delete notes during scheduled unreviewed downloads", async () => {
-	const { plugin, vault, fetchDeleted } = setup();
+	const { plugin, trashFile, fetchDeleted } = setup();
 	jest.spyOn(imports, "importGoogleKeepNotes").mockResolvedValue(1);
 	await runImportNotesFlow(plugin, true, String);
 	expect(fetchDeleted).not.toHaveBeenCalled();
-	expect(vault.trash).not.toHaveBeenCalled();
+	expect(trashFile).not.toHaveBeenCalled();
 });
 
 it("preserves opt-outs and upload indices through both halves of a two-way run", async () => {
@@ -133,7 +137,7 @@ it("preserves opt-outs and upload indices through both halves of a two-way run",
 
 
 it("excludes a retained deletion before real upload merge review and finishes with no upload work", async () => {
-	const { plugin, vault } = setup();
+	const { plugin, trashFile } = setup();
 	const prepared = (await buildManualSyncPlan(plugin, "two-way"))!;
 	prepared.plan.entries.find((entry) => entry.action === "delete")!.selected = false;
 	const retained: NoteForPush = {
@@ -147,7 +151,7 @@ it("excludes a retained deletion before real upload merge review and finishes wi
 	const success = jest.fn();
 	await expect(runPreparedSyncPlan(plugin, prepared, String, success)).resolves.toEqual({});
 	expect(fetchNotes).not.toHaveBeenCalled();
-	expect(vault.trash).not.toHaveBeenCalled();
+	expect(trashFile).not.toHaveBeenCalled();
 	expect(success).toHaveBeenCalledTimes(1);
 	expect(plugin.settings.keepSidianLastSuccessfulSyncDate).toBe(completionDate);
 });

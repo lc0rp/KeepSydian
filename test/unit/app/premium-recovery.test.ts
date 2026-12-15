@@ -5,6 +5,7 @@ import { NetworkError, ParseError } from "@services/errors";
 import { SyncCancellationError } from "@app/sync-cancel";
 import { createMockPlugin } from "@test-utils/mocks/plugin";
 import { DEFAULT_SETTINGS } from "../../../src/types/keepsidian-plugin-settings";
+import * as enrichment from "@features/keep/enrichment/reuse";
 import * as retryPolicy from "@features/keep/download-retry";
 import * as keepApi from "@integrations/server/keepApi";
 import type { SyncAttempt } from "@app/sync-attempt";
@@ -339,8 +340,9 @@ describe("premium recovery through the manual sync caller", () => {
 	it("retains the resolved vault tag allowlist when resuming a lost initial response", async () => {
 		plugin.settings.premiumFeatures.suggestTags = true;
 		plugin.settings.premiumFeatures.limitToExistingTags = true;
-		const lookup = jest.fn().mockReturnValue([]);
-		plugin.app.vault.getMarkdownFiles = lookup;
+		const enrich = jest.spyOn(enrichment, "enrichImportNotes");
+		const lookup = jest.fn().mockReturnValue({ "#work": 2, "#outside/keep": 1 });
+		Object.assign(plugin.app, { metadataCache: { getTags: lookup } });
 		const server = replayServer(8);
 		server.fail(1, 3, 504, true);
 		const prepareImport = () => buildImportSyncPlan(plugin, plugin.settings.premiumFeatures);
@@ -351,6 +353,7 @@ describe("premium recovery through the manual sync caller", () => {
 		const plan = await prepareImport();
 		expect(plan.notes).toHaveLength(8);
 		expect(lookup).toHaveBeenCalledTimes(1);
+		expect(enrich.mock.calls[0][2].suggest_tags?.restrict_tags).toEqual(["outside/keep", "work"]);
 		expect(server.requests.every((request) => request.body === server.requests[0].body)).toBe(true);
 		expect(server.enrichedNotes).toBe(0);
 		assertNoImport();

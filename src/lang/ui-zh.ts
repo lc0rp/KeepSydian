@@ -42,7 +42,9 @@ export const uiZh = {
 	"deletion.preserved": "保留本地移除状态",
 	"deletion.preservedDetail": "此跟踪项已不在指定同步文件夹中。请在上传计划中检查其移除操作；本次下载不会重新创建它。",
 	"deletion.detail":
-		"已在 Google Keep 中删除。将此之前同步过的笔记移至 Obsidian 的 .trash 文件夹。取消勾选可保留它。附件会保留。",
+		"已在 Google Keep 中删除。只能将笔记移至系统回收站或仓库回收站，不能永久删除。取消勾选可保留这条已同步的笔记。附件会保留。",
+	"deletion.trashUnavailable": "Obsidian 的移至回收站命令不可用。请更新 Obsidian 或取消勾选要删除的本地笔记。",
+	"deletion.trashRequired": "请在 Obsidian 中选择系统回收站或仓库回收站，或取消勾选要删除的本地笔记。",
 	"helper.downloading": "正在下载助手…",
 	"helper.verifying": "正在验证下载…",
 	"helper.installing": "正在安装助手…",
@@ -101,7 +103,7 @@ export const uiZh = {
 	"scope.startHelp": "使用 {{format}} 格式。将包含此日期之后修改的笔记。",
 	"scope.endHelp": "使用 {{format}} 格式。将包含此日期之前修改的笔记。留空则使用同步开始时间。",
 	"deletion.download":
-		"将从 Obsidian 删除的笔记：{{selected}}。笔记会移至 .trash。取消勾选可保留本地笔记。附件会保留。",
+		"将从 Obsidian 删除的笔记：{{selected}}。只能将笔记移至系统回收站或仓库回收站，不能永久删除。取消勾选可保留本地笔记。附件会保留。",
 	"deletion.upload":
 		"已选文件夹移除项：{{selected}} / {{total}}。“已不在同步文件夹中”包括本地删除和移出指定文件夹的笔记。所选笔记会移至 Google Keep 回收站，绝不会永久删除。移出的本地文件不受影响。{{selection}} 本次运行不会重新下载未勾选的移除项。",
 	"deletion.selection": "取消勾选移除项可保持其 Google Keep 笔记不变。",

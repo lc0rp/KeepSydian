@@ -1,3 +1,4 @@
+import { TFile, type TAbstractFile, type TFolder, type Vault } from "obsidian";
 import type KeepSidianPlugin from "@app/main";
 import { canonicalKeepUrl } from "@integrations/server/keepDeletions";
 import { resolveLogBaseFolder } from "@services/note-path-resolver";
@@ -25,6 +26,42 @@ interface Inventory { files: InventoryItem[]; folders: InventoryItem[]; }
 
 class ScanFailure extends Error {
 	constructor(readonly category: string) { super(category); }
+}
+
+function isLoadedFolder(item: TAbstractFile | null): item is TFolder {
+	return !!item && "children" in item && Array.isArray(item.children);
+}
+
+/** Walk only the loaded sync subtree. A missing or malformed tree cannot prove absence. */
+export function loadedScopeFiles(
+	vault: Vault,
+	scope: string,
+	include: (path: string, folder: boolean) => boolean
+): TFile[] {
+	const root = scope ? vault.getAbstractFileByPath(scope) : vault.getRoot();
+	if (!isLoadedFolder(root) || (root.path !== scope && !(scope === "" && root.path === "/"))) {
+		throw new ScanFailure("The sync folder is not loaded. Wait for Obsidian to finish loading and try again.");
+	}
+	const pending = [root];
+	const seen = new Set<string>();
+	const files: TFile[] = [];
+	while (pending.length) {
+		const folder = pending.pop()!;
+		const prefix = folder.path && folder.path !== "/" ? folder.path + "/" : "";
+		for (const child of folder.children) {
+			const path = child.path;
+			if (!isSafeVaultPath(path) || !path.startsWith(prefix) || path.slice(prefix.length).includes("/") || seen.has(path)) {
+				throw new ScanFailure("Invalid loaded sync folder path.");
+			}
+			seen.add(path);
+			if (child instanceof TFile) {
+				if (include(path, false)) files.push(child);
+			} else if (isLoadedFolder(child)) {
+				if (include(path, true)) pending.push(child);
+			} else throw new ScanFailure("Incomplete loaded sync folder.");
+		}
+	}
+	return files;
 }
 
 /** Match the logger's resolved directory, including its vault-root default. */
@@ -64,7 +101,7 @@ export async function scanLocalIdentities(
 		const adapter = vault.adapter;
 		const logFolder = resolveMembershipLogFolder(plugin);
 		if (typeof adapter.list !== "function" || typeof adapter.stat !== "function" ||
-			typeof adapter.read !== "function" || typeof vault.getFiles !== "function") throw new ScanFailure("adapter-capability");
+			typeof adapter.read !== "function") throw new ScanFailure("adapter-capability");
 		const generation = getGeneration();
 		const assertScope = () => {
 			plugin.throwIfSyncCancelled?.();
@@ -105,10 +142,14 @@ export async function scanLocalIdentities(
 					}
 				}
 			}
-			const listed = new Set(files.map((file) => file.path));
-			for (const file of vault.getFiles()) {
-				if (isActiveMembershipPath(file.path, scope, metadataPath, logFolder) && !listed.has(file.path)) throw new ScanFailure("loaded-file-omitted");
-			}
+			// An omitted folder may hold identities hidden from Obsidian's loaded tree.
+			const listedFiles = new Set(files.map((file) => file.path));
+			const listedFolders = new Set(folders.map((folder) => folder.path));
+			loadedScopeFiles(vault, scope, (path, folder) => {
+				if (!isActiveMembershipPath(path, scope, metadataPath, logFolder)) return false;
+				if (!(folder ? listedFolders : listedFiles).has(path)) throw new ScanFailure("loaded-item-omitted");
+				return folder;
+			});
 			return { files: files.sort((a, b) => a.path.localeCompare(b.path)), folders: folders.sort((a, b) => a.path.localeCompare(b.path)) };
 		};
 		assertScope();
