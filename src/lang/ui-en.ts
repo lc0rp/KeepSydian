@@ -52,7 +52,7 @@ export const uiEn = {
 	"deletion.preservedDetail":
 		"This tracked identity is absent from the configured sync folder. Review its removal in the upload plan; this download will not recreate it.",
 	"deletion.detail":
-		"Deleted in Google Keep. Move this previously synced note to Obsidian's .trash folder. Uncheck to keep it. Attachments are retained.",
+		"Deleted in Google Keep. Depending on your Obsidian settings, deletion may be permanent. Uncheck to keep this synced note. Attachments are retained.",
 	"helper.downloading": "Downloading helper...",
 	"helper.verifying": "Verifying download...",
 	"helper.installing": "Installing helper...",
@@ -123,7 +123,7 @@ export const uiEn = {
 	"scope.endHelp":
 		"Use {{format}}. Notes changed before this date will be included. Leave blank to use the time sync starts.",
 	"deletion.download":
-		"Selected for deletion from Obsidian: {{selected}}. Notes move to .trash. Uncheck any deletion to keep the local note. Attachments are retained.",
+		"Selected for deletion from Obsidian: {{selected}}. Depending on your Obsidian settings, deletion may be permanent. Uncheck any deletion to keep the local note. Attachments are retained.",
 	"deletion.upload":
 		"Folder removals selected: {{selected}} / {{total}}. Rows labeled “No longer in sync folder” include local deletions and moves out of the configured folder. Selected notes move to Google Keep Trash, never permanent deletion. Moved-out local files stay untouched. {{selection}} Unchecked removals are not downloaded again in this run.",
 	"deletion.selection": "Uncheck a removal to leave its Google Keep note unchanged.",

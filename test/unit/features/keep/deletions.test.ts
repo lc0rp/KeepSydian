@@ -6,6 +6,7 @@ jest.mock("@integrations/server/keepDeletions", () => ({
 jest.mock("@app/logging", () => ({ logSync: jest.fn().mockResolvedValue(undefined) }));
 
 import { TFile } from "obsidian";
+import { logSync } from "@app/logging";
 import type KeepSidianPlugin from "@app/main";
 import { buildDeletionPlan, executeReviewedDeletions } from "../../../../src/features/keep/deletions";
 import { excludeDeletionUploads } from "../../../../src/features/keep/deletion-upload-exclusions";
@@ -24,19 +25,20 @@ function setup() {
 		getMarkdownFiles: jest.fn(() => [...files.values()]),
 		getAbstractFileByPath: jest.fn((path: string) => files.get(path) ?? null),
 		read: jest.fn(async (file: TFile) => contents.get(file) ?? ""),
-		trash: jest.fn(async (file: TFile, _system: boolean) => { files.delete(file.path); }),
+		trash: jest.fn(),
 		delete: jest.fn(),
 	};
+	const trashFile = jest.fn(async (file: TFile) => { files.delete(file.path); });
 	const settings = { saveLocation: "Keep", email: "test@example.com", token: "token" };
 	const cancel = jest.fn();
-	const plugin = { app: { vault }, settings, throwIfSyncCancelled: cancel } as unknown as KeepSidianPlugin;
+	const plugin = { app: { vault, fileManager: { trashFile } }, settings, throwIfSyncCancelled: cancel } as unknown as KeepSidianPlugin;
 	const add = (path: string, content: string) => {
 		const file = Object.assign(new TFile(), { path, basename: path.split("/").pop()!.replace(/\.md$/, ""), extension: "md" });
 		files.set(path, file);
 		contents.set(file, content);
 		return file;
 	};
-	return { plugin, vault, settings, files, contents, add, cancel };
+	return { plugin, vault, trashFile, settings, files, contents, add, cancel };
 }
 
 beforeEach(() => {
@@ -61,6 +63,7 @@ it("plans only previously synced identities in scope; renamed notes still match"
 		selected: true, selectable: true, selectionLocked: false,
 	});
 	expect(plan.entries[0].meta?.detail).toContain("Attachments are retained");
+	expect(plan.entries[0].meta?.detail).toContain("permanent");
 });
 
 it("does not guess between duplicate local identities", async () => {
@@ -85,45 +88,49 @@ it("does not infer deletion from an empty feed or from archive state", async () 
 });
 
 it("trashes only selected files after a fresh remote check and reports completion", async () => {
-	const { plugin, add, vault, files } = setup();
+	const { plugin, add, vault, trashFile, files } = setup();
 	const first = add("Keep/One.md", body("one"));
 	add("Keep/Two.md", body("two"));
 	const prepared = await buildDeletionPlan(plugin);
 	const callbacks = { onEntrySettled: jest.fn(), reportProgress: jest.fn() };
 	await expect(executeReviewedDeletions(plugin, prepared, new Set([prepared.entries[0].id]), callbacks)).resolves.toBe(1);
 	expect(fetchDeleted).toHaveBeenCalledTimes(2);
-	expect(vault.trash).toHaveBeenCalledTimes(1);
-	expect(vault.trash).toHaveBeenCalledWith(first, false);
+	expect(trashFile).toHaveBeenCalledTimes(1);
+	expect(trashFile).toHaveBeenCalledWith(first);
+	expect(vault.trash).not.toHaveBeenCalled();
 	expect(vault.delete).not.toHaveBeenCalled();
+	expect(logSync).toHaveBeenCalledWith(plugin, "Deleted from Obsidian: Keep/One.md");
 	expect(files.has("Keep/Two.md")).toBe(true);
 	expect(callbacks.onEntrySettled).toHaveBeenCalledWith(prepared.entries[0].id, true);
 	expect(callbacks.reportProgress).toHaveBeenCalledTimes(1);
 });
 
 it("does nothing for an unchecked deletion and offers it on the next review", async () => {
-	const { plugin, add, vault } = setup();
+	const { plugin, add, vault, trashFile } = setup();
 	add("Keep/One.md", body("one"));
 	const prepared = await buildDeletionPlan(plugin);
 	await expect(executeReviewedDeletions(plugin, prepared, new Set())).resolves.toBe(0);
 	expect(fetchDeleted).toHaveBeenCalledTimes(1);
+	expect(trashFile).not.toHaveBeenCalled();
 	expect(vault.trash).not.toHaveBeenCalled();
 	expect((await buildDeletionPlan(plugin)).entries).toHaveLength(1);
 });
 
 it("aborts the entire deletion preflight when a later selected file changed", async () => {
-	const { plugin, add, vault, contents } = setup();
+	const { plugin, add, vault, trashFile, contents } = setup();
 	add("Keep/One.md", body("one"));
 	const second = add("Keep/Two.md", body("two"));
 	const prepared = await buildDeletionPlan(plugin);
 	contents.set(second, body("two") + "Edit after review");
 	await expect(executeReviewedDeletions(plugin, prepared, new Set(prepared.entries.map((entry) => entry.id)))).rejects.toThrow("changed or moved");
+	expect(trashFile).not.toHaveBeenCalled();
 	expect(vault.trash).not.toHaveBeenCalled();
 });
 
 it.each(["restored", "network", "account", "folder", "moved", "replaced", "canceled"])(
 	"fails closed when the reviewed plan is no longer safe: %s",
 	async (change) => {
-		const { plugin, add, vault, settings, files, cancel } = setup();
+		const { plugin, add, vault, trashFile, settings, files, cancel } = setup();
 		const file = add("Keep/One.md", body("one"));
 		const prepared = await buildDeletionPlan(plugin);
 		if (change === "restored") fetchDeleted.mockResolvedValue(new Set());
@@ -134,18 +141,24 @@ it.each(["restored", "network", "account", "folder", "moved", "replaced", "cance
 		if (change === "replaced") add(file.path, body("one"));
 		if (change === "canceled") cancel.mockImplementation(() => { throw new Error("canceled"); });
 		await expect(executeReviewedDeletions(plugin, prepared, new Set([prepared.entries[0].id]))).rejects.toThrow();
+		expect(trashFile).not.toHaveBeenCalled();
 		expect(vault.trash).not.toHaveBeenCalled();
 	}
 );
 
-it("never falls back to permanent deletion when trash fails", async () => {
-	const { plugin, add, vault } = setup();
+it.each(["read-only", "unavailable"])("never retries through the vault when Obsidian trash is %s", async (reason) => {
+	const { plugin, add, vault, trashFile, files } = setup();
 	add("Keep/One.md", body("one"));
 	const prepared = await buildDeletionPlan(plugin);
-	vault.trash.mockRejectedValue(new Error("read-only"));
+	if (reason === "unavailable") Object.assign(plugin.app.fileManager, { trashFile: undefined });
+	else trashFile.mockRejectedValue(new Error(reason));
 	const callbacks = { onEntrySettled: jest.fn(), reportProgress: jest.fn() };
-	await expect(executeReviewedDeletions(plugin, prepared, new Set([prepared.entries[0].id]), callbacks)).rejects.toThrow("read-only");
+	await expect(executeReviewedDeletions(plugin, prepared, new Set([prepared.entries[0].id]), callbacks)).rejects.toThrow(reason);
+	expect(trashFile).toHaveBeenCalledTimes(reason === "unavailable" ? 0 : 1);
+	expect(vault.trash).not.toHaveBeenCalled();
 	expect(vault.delete).not.toHaveBeenCalled();
+	expect(files.has("Keep/One.md")).toBe(true);
+	expect(logSync).not.toHaveBeenCalled();
 	expect(callbacks.onEntrySettled).toHaveBeenCalledWith(prepared.entries[0].id, false);
 	expect(callbacks.reportProgress).not.toHaveBeenCalled();
 });

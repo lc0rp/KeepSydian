@@ -27,10 +27,10 @@ it("uses cancel guidance instead of offering a locked checkbox to non-supporters
 	expect(deletionReviewSummary(plan)).toContain("cancel this plan");
 });
 
-it("preserves the existing reverse-direction review wording and recoverable .trash", () => {
+it("warns that local deletion follows Obsidian settings and can be permanent", () => {
 	const plan = uploadPlan();
 	plan.stage = "import";
-	expect(deletionReviewSummary(plan)).toContain("Selected for deletion from Obsidian: 2. Notes move to .trash");
+	expect(deletionReviewSummary(plan)).toContain("Selected for deletion from Obsidian: 2. Depending on your Obsidian settings, deletion may be permanent");
 	expect(deletionReviewSummary(plan)).toContain("Attachments are retained");
 });
 

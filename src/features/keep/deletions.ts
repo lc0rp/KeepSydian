@@ -3,6 +3,7 @@ import type KeepSidianPlugin from "@app/main";
 import type { SyncPlanEntry } from "@types";
 import type { SyncCallbacks } from "./sync";
 import { logSync } from "@app/logging";
+import { uiEn } from "../../lang/ui-en";
 import { normalizePathSafe } from "@services/paths";
 import { canonicalKeepUrl, fetchDeletedKeepUrls } from "@integrations/server/keepDeletions";
 import { extractFrontmatter, getFrontmatterStringValue } from "./domain/note";
@@ -91,7 +92,7 @@ export async function buildDeletionPlan(plugin: KeepSidianPlugin): Promise<Prepa
 			selectable: true,
 			selected: true,
 			selectionLocked: false,
-			meta: { detail: "Deleted in Google Keep. Move this previously synced note to Obsidian's .trash folder. Uncheck to keep it. Attachments are retained." },
+			meta: { detail: uiEn["deletion.detail"] },
 		});
 	}
 	return prepared;
@@ -137,13 +138,15 @@ export async function executeReviewedDeletions(
 		try {
 			const file = await checkCandidate(candidate);
 			checkContext();
-			// Use recoverable local trash on every platform. Never remove attachments
-			// or fall back to permanent deletion if the trash operation fails.
-			await plugin.app.vault.trash(file, false);
+			// Obsidian 1.6.5 may lack the preference-aware API. Never retry via Vault.
+			if (typeof plugin.app.fileManager?.trashFile !== "function") {
+				throw new Error("Obsidian’s trash command is unavailable. Update Obsidian or uncheck local deletions.");
+			}
+			await plugin.app.fileManager.trashFile(file);
 			deleted += 1;
 			callbacks?.onEntrySettled?.(candidate.entryId, true);
 			callbacks?.reportProgress?.();
-			await logSync(plugin, `Deleted from Obsidian (moved to .trash): ${candidate.path}`);
+			await logSync(plugin, `Deleted from Obsidian: ${candidate.path}`);
 		} catch (error) {
 			callbacks?.onEntrySettled?.(candidate.entryId, false);
 			throw error;

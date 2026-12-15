@@ -3,7 +3,7 @@ import { executeReviewedDeletions, type PreparedDeletions } from "../deletions";
 import type { SyncCallbacks } from "../sync";
 import { getDeletionLedger } from "./ledger";
 
-/** Preserve the explicit GET Trash feed and the existing reviewed .trash executor. */
+/** Track reviewed local deletions confirmed by the Google Keep Trash feed. */
 export async function executeTrackedInboundDeletions(
 	plugin: KeepSidianPlugin,
 	prepared: PreparedDeletions | undefined,
@@ -26,7 +26,7 @@ export async function executeTrackedInboundDeletions(
 			},
 		});
 	} finally {
-		// A later inbound row may fail after earlier rows reached local .trash.
+		// A later inbound row may fail after Obsidian deleted earlier notes.
 		// Retire only confirmed successes so they cannot echo into upload review.
 		if (ledger && confirmed.size) await ledger.retireRemoteTrash(confirmed);
 	}

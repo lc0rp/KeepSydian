@@ -54,7 +54,7 @@ export const uiDe = {
 	"deletion.preservedDetail":
 		"Dieser erfasste Eintrag fehlt im festgelegten Synchronisierungsordner. Prüfe seine Entfernung im Upload-Plan; dieser Download erstellt ihn nicht erneut.",
 	"deletion.detail":
-		"In Google Keep gelöscht. Diese zuvor synchronisierte Notiz in den .trash-Ordner von Obsidian verschieben. Entferne das Häkchen, um sie zu behalten. Anhänge bleiben erhalten.",
+		"In Google Keep gelöscht. Je nach deinen Obsidian-Einstellungen kann die Löschung endgültig sein. Entferne das Häkchen, um diese synchronisierte Notiz zu behalten. Anhänge bleiben erhalten.",
 	"helper.downloading": "Assistent wird heruntergeladen…",
 	"helper.verifying": "Download wird geprüft…",
 	"helper.installing": "Assistent wird installiert…",
@@ -129,7 +129,7 @@ export const uiDe = {
 	"scope.endHelp":
 		"Verwende {{format}}. Notizen mit Änderungen vor diesem Zeitpunkt werden berücksichtigt. Leer lassen, um den Startzeitpunkt der Synchronisierung zu verwenden.",
 	"deletion.download":
-		"Zum Löschen aus Obsidian ausgewählt: {{selected}}. Notizen werden nach .trash verschoben. Entferne das Häkchen, um die lokale Notiz zu behalten. Anhänge bleiben erhalten.",
+		"Zum Löschen aus Obsidian ausgewählt: {{selected}}. Je nach deinen Obsidian-Einstellungen kann die Löschung endgültig sein. Entferne das Häkchen, um die lokale Notiz zu behalten. Anhänge bleiben erhalten.",
 	"deletion.upload":
 		"Ausgewählte Ordnerentfernungen: {{selected}} / {{total}}. „Nicht mehr im Synchronisierungsordner“ umfasst lokal gelöschte und aus dem festgelegten Ordner verschobene Notizen. Ausgewählte Notizen werden in den Google Keep-Papierkorb verschoben, niemals endgültig gelöscht. Verschobene lokale Dateien bleiben unverändert. {{selection}} Nicht ausgewählte Entfernungen werden in diesem Durchlauf nicht erneut heruntergeladen.",
 	"deletion.selection": "Entferne das Häkchen, um die Google Keep-Notiz unverändert zu lassen.",

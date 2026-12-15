@@ -49,7 +49,7 @@ it("shows the deletion count and lets non-supporters deselect without unlocking 
 	await modal.beginReview();
 	expect(button(modal, "Delete 2")).toBeTruthy();
 	expect(modal.contentEl.textContent).toContain("Selected for deletion from Obsidian: 2");
-	expect(modal.contentEl.textContent).toContain("move to .trash");
+	expect(modal.contentEl.textContent).toContain("deletion may be permanent");
 	const toggle = modal.contentEl.querySelector<HTMLInputElement>('input[aria-label="Delete from Obsidian: One"]')!;
 	expect(toggle.disabled).toBe(false);
 	expect(modal.contentEl.querySelector<HTMLInputElement>('input[aria-label="Create: New"]')!.disabled).toBe(true);
