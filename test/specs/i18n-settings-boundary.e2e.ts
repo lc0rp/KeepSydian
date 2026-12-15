@@ -152,13 +152,16 @@ describe("Settings reflow (synthetic vault)", () => {
 					0
 				);
 			}
-			const root = plugin.elements[".keepsidian-localized-settings"][0];
-			expect(root.lang).toBe(locale);
+			const roots = plugin.elements[".keepsidian-localized-settings"];
+			expect(roots.length).toBeGreaterThan(0);
+			for (const root of roots) {
+				expect(root.lang).toBe(locale);
+				expect(root.width).toBeCloseTo(contentBoxWidth(plugin), 0);
+				expect(root.scrollWidth - root.clientWidth).toBeLessThanOrEqual(2);
+				if (!android && width === 320) expect(root.width).toBeGreaterThanOrEqual(90);
+			}
 			expect(await browser.$('[data-keepsidian-role="language"]').getProperty("value")).toBe(locale);
-			expect(root.width).toBeCloseTo(contentBoxWidth(plugin), 0);
-			expect(root.scrollWidth - root.clientWidth).toBeLessThanOrEqual(2);
 			expect(pluginContent.scrollWidth - pluginContent.clientWidth).toBeLessThanOrEqual(2);
-			if (!android && width === 320) expect(root.width).toBeGreaterThanOrEqual(90);
 
 			// Switching away must not carry the plugin's padding rule into a core tab.
 			await openGeneral();

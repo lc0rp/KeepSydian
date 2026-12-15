@@ -308,6 +308,19 @@ describe("KeepSidianSettingsTab", () => {
 			)
 		).toEqual(settingNames);
 
+		// A second host update owns focus even if the first finishes late.
+		jest.mocked(requireApiVersion).mockImplementation((version) => version === "1.13.0");
+		const olderUpdate = settingsTabInternals.renderSettings("language");
+		const newestUpdate = settingsTabInternals.renderSettings();
+		const newestControl = settingsTab.containerEl.querySelector<HTMLSelectElement>(
+			'[data-keepsidian-role="language"]'
+		)!;
+		const latestFocus = jest.spyOn(newestControl, "focus");
+		await Promise.all([olderUpdate, newestUpdate]);
+		expect(latestFocus).not.toHaveBeenCalled();
+		expect(update).toHaveBeenCalledTimes(3);
+		update.mockClear();
+
 		const unbind = bindUiLanguage(() => plugin.settings);
 		try {
 			plugin.settings.useDraftTranslations = true;
@@ -317,7 +330,7 @@ describe("KeepSidianSettingsTab", () => {
 			language.value = "de";
 			language.dispatchEvent(new Event("change"));
 			await new Promise((resolve) => window.setTimeout(resolve, 0));
-			expect(update).toHaveBeenCalledTimes(2);
+			expect(update).toHaveBeenCalledTimes(1);
 			expect(plugin.settings.language).toBe("de");
 			expect(definitions.flatMap(({ name, aliases }) => [name, ...aliases])).toEqual(
 				expect.arrayContaining(["Sprache der Oberfläche", "Dateiname der Notiz"])

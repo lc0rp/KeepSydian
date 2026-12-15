@@ -403,6 +403,8 @@ export class SubscriptionSettingsTab {
 					: t("supporter.keyExplanation")
 			);
 
+		keySetting.controlEl.setAttribute("data-keepsidian-key-action-row", "true");
+
 		const editorSetting = new Setting(containerEl)
 			.setName(hasConfiguredKey ? t("supporter.replaceKeyLabel") : t("supporter.key.name"))
 			.setDesc(t("supporter.key.description"));

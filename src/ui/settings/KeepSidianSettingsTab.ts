@@ -69,6 +69,19 @@ export class KeepSidianSettingsTab extends PluginSettingTab {
 				const container = this.localizedContainer(setting.settingEl);
 				const ready = render(container);
 				if (ready) this.sectionsReady = ready;
+				// A keyboard search focuses the section wrapper. Forward it only while
+				// the user is still there, including when subscription rendering is slow.
+				setting.settingEl.addEventListener("focus", () => {
+					void Promise.resolve(ready).then(() => {
+						const target = setting.settingEl;
+						if (target.ownerDocument.activeElement !== target) return;
+						const control = container.querySelector<HTMLElement>("[data-keepsidian-key-action-row] button:not(:disabled)") ??
+							container.querySelector<HTMLElement>(
+								".setting-item-control :is(select, input:not([type=hidden]), button, a[href], .checkbox-container):not(:disabled)"
+							);
+						control?.focus();
+					}, () => { /* The renderer handles failures. There is no control to focus. */ });
+				});
 			},
 		}));
 	}
@@ -89,7 +102,9 @@ export class KeepSidianSettingsTab extends PluginSettingTab {
 				: null);
 		if (requireApiVersion("1.13.0")) {
 			this.update?.();
-			await this.sectionsReady;
+			const ready = this.sectionsReady;
+			await ready;
+			if (this.sectionsReady !== ready) return;
 		} else {
 			this.containerEl.empty();
 			const container = this.localizedContainer(this.containerEl);

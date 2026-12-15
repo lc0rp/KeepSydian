@@ -530,7 +530,7 @@ describe("KeepSidian", function () {
 		await openKeepSidianSettingsTab();
 
 		const emailInput = browser.$(
-			'//*[contains(@class,"setting-item-name") and normalize-space(.)="Email"]/ancestor::*[contains(@class,"setting-item")]//input'
+			'//*[contains(@class,"setting-item-name") and normalize-space(.)="Email"]/ancestor::*[contains(concat(" ",normalize-space(@class)," ")," setting-item ")][1]//input'
 		);
 		await emailInput.waitForExist({ timeout: 20000 });
 		await emailInput.setValue("test@example.com");
@@ -1165,7 +1165,7 @@ describe("KeepSidian", function () {
 
 		await openKeepSidianSettingsTab();
 		const syncIntervalSelector =
-			'//*[contains(@class,"setting-item-name") and normalize-space(.)="Sync interval (hours)"]/ancestor::*[contains(@class,"setting-item")]//input';
+			'//*[contains(@class,"setting-item-name") and normalize-space(.)="Sync interval (hours)"]/ancestor::*[contains(concat(" ",normalize-space(@class)," ")," setting-item ")][1]//input';
 		expect(await browser.$(syncIntervalSelector).isEnabled()).toBe(false);
 		const keyEditor = browser.$('[data-keepsidian-supporter-key-editor="true"]');
 		expect(await keyEditor.isDisplayed()).toBe(false);

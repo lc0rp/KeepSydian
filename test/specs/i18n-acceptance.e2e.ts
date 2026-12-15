@@ -24,14 +24,15 @@ async function audit(selector: string) {
 		});
 	}
 	const layout = await browser.execute((rootSelector) => {
-		const root = document.querySelector(rootSelector)!;
-		const rect = root.getBoundingClientRect();
+		const roots = Array.from(document.querySelectorAll(rootSelector));
+		const root = roots[0];
+		const rects = roots.map((element) => element.getBoundingClientRect());
 		return {
 			width: innerWidth,
 			height: innerHeight,
-			overflow: root.scrollWidth - root.clientWidth,
-			left: rect.left,
-			right: rect.right,
+			overflow: Math.max(...roots.map((element) => element.scrollWidth - element.clientWidth)),
+			left: Math.min(...rects.map((rect) => rect.left)),
+			right: Math.max(...rects.map((rect) => rect.right)),
 			lang: root.closest("[lang]")?.getAttribute("lang"),
 			focus: document.activeElement?.outerHTML.slice(0, 500),
 			mobileClass: document.body.classList.contains("is-mobile"),
