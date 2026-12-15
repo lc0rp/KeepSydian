@@ -96,6 +96,7 @@ function fixture({ mutate = () => {}, nativeReply = () => reply() } = {}) {
 		},
 	};
 	mutate(cap, context);
+	context.activeWindow = context;
 	runInNewContext(code, context);
 	return { api: context.module.exports, calls, fetches, legacy, modules, logs, timers, cap };
 }
