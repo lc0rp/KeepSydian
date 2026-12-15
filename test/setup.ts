@@ -101,6 +101,12 @@ if (typeof htmlElementPrototype.hide !== "function") {
 	};
 }
 
+if (typeof htmlElementPrototype.createSpan !== "function") {
+	htmlElementPrototype.createSpan = function (options, callback) {
+		return this.createEl("span", options, callback);
+	};
+}
+
 // Type declaration to extend HTMLElementTagNameMap
 declare global {
 	interface HTMLElementTagNameMap {

@@ -56,31 +56,6 @@ const keepColorPickerModalMock = jest.requireMock("../../../../src/ui/modals/Kee
 	};
 };
 
-// Polyfill for HTMLElement.createSpan for the JSDOM environment
-if (typeof HTMLElement.prototype.createSpan !== "function") {
-	HTMLElement.prototype.createSpan = function (param) {
-		const span = document.createElement("span");
-		let cls = "";
-		if (typeof param === "object" && param !== null && "cls" in param) {
-			const paramCls = param.cls;
-			if (typeof paramCls === "string") {
-				cls = paramCls;
-			} else if (Array.isArray(paramCls)) {
-				cls = paramCls.join(" ");
-			} else {
-				cls = "";
-			}
-		} else if (typeof param === "string") {
-			cls = param;
-		}
-		if (cls) {
-			span.className = cls;
-		}
-		this.appendChild(span);
-		return span;
-	};
-}
-
 type CreateElOptions = {
 	text?: string | DocumentFragment;
 	attr?: Record<string, string | number | boolean | null>;

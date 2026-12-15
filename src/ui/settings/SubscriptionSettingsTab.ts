@@ -124,7 +124,7 @@ export class SubscriptionSettingsTab {
 				.setName(t("supporter.colors.name"))
 				.setDesc(t("supporter.colors.description") + descSuffix)
 		);
-		const colorSummaryEl = colorFilterSetting.controlEl.createEl("span", {
+		const colorSummaryEl = colorFilterSetting.controlEl.createSpan({
 			text: formatKeepColorSummary(premiumFeatureValues.includeColors),
 			cls: "keepsidian-color-filter-summary",
 		});
