@@ -4,6 +4,7 @@
 import { App, PluginSettingTab, Notice, Platform, Setting, requireApiVersion } from "obsidian";
 import { KeepSidianSettingsTab } from "../../../../src/ui/settings/KeepSidianSettingsTab";
 import KeepSidianPlugin from "../../../../src/main";
+import { bindUiLanguage, refreshUiLanguage } from "../../../../src/lang/ui";
 import { SubscriptionService } from "services/subscription";
 import { DEFAULT_SETTINGS } from "../../../../src/types/keepsidian-plugin-settings";
 import { exchangeOauthToken } from "../../../../src/integrations/google/keepToken";
@@ -233,7 +234,7 @@ describe("KeepSidianSettingsTab", () => {
 		const spyAddSubscriptionSettings = jest.spyOn(settingsTabInternals, "addSubscriptionSettings");
 		const spyAddSupportSection = jest.spyOn(settingsTabInternals, "addSupportSection");
 
-		const definitions = settingsTab.getSettingDefinitions();
+		let definitions = settingsTab.getSettingDefinitions();
 		expect(plugin.subscriptionService.isSubscriptionActive).not.toHaveBeenCalled();
 		expect(definitions.flatMap(({ name, aliases }) => [name, ...aliases])).toEqual(
 			expect.arrayContaining([
@@ -279,7 +280,8 @@ describe("KeepSidianSettingsTab", () => {
 		// Simulate the host rebuilding its rows on update(), then compare with legacy display.
 		const update = jest.fn(() => {
 			settingsTab.containerEl.empty();
-			for (const definition of settingsTab.getSettingDefinitions()) {
+			definitions = settingsTab.getSettingDefinitions();
+			for (const definition of definitions) {
 				definition.render(new Setting(settingsTab.containerEl).setName(definition.name));
 			}
 		});
@@ -294,6 +296,31 @@ describe("KeepSidianSettingsTab", () => {
 				(element) => element.firstChild?.textContent ?? element.textContent
 			)
 		).toEqual(settingNames);
+
+		const unbind = bindUiLanguage(() => plugin.settings);
+		try {
+			plugin.settings.useDraftTranslations = true;
+			plugin.saveSettings = jest.fn().mockResolvedValue(undefined);
+			jest.mocked(requireApiVersion).mockImplementation((version) => version === "1.13.0");
+			const language = settingsTab.containerEl.querySelector<HTMLSelectElement>('[data-keepsidian-role="language"]')!;
+			language.value = "de";
+			language.dispatchEvent(new Event("change"));
+			await new Promise((resolve) => window.setTimeout(resolve, 0));
+			expect(update).toHaveBeenCalledTimes(2);
+			expect(plugin.settings.language).toBe("de");
+			expect(definitions.flatMap(({ name, aliases }) => [name, ...aliases])).toEqual(
+				expect.arrayContaining(["Sprache der Oberfläche", "Dateiname der Notiz"])
+			);
+			const email = settingsTab.containerEl.querySelector<HTMLInputElement>('input[type="text"]')!;
+			email.value = "edited@example.com";
+			email.dispatchEvent(new Event("input"));
+			expect(plugin.settings.email).toBe("edited@example.com");
+			expect(plugin.saveSettings).toHaveBeenCalledTimes(2);
+		} finally {
+			jest.mocked(requireApiVersion).mockReturnValue(false);
+			unbind();
+			refreshUiLanguage();
+		}
 	});
 
 	test("should hide helper retrieval on mobile", async () => {
