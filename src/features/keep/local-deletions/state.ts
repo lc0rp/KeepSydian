@@ -67,8 +67,9 @@ export interface DeletionContext { account: string; scope: string; generation: s
 export interface DownloadedRevisionReceipt { keepUrl: string; path: string; scope: string; revision?: string; }
 
 export async function sha256(value: string): Promise<string> {
-	if (!globalThis.crypto?.subtle) throw new Error("Secure identity hashing is unavailable; deletion review is disabled.");
-	const digest = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+	const subtle = typeof crypto === "undefined" ? undefined : crypto?.subtle;
+	if (!subtle) throw new Error("Secure identity hashing is unavailable; deletion review is disabled.");
+	const digest = await subtle.digest("SHA-256", new TextEncoder().encode(value));
 	return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
@@ -78,7 +79,8 @@ export async function deletionAccount(email: string): Promise<string> {
 }
 
 export function recordGeneration(): string {
-	return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+	const uuid = typeof crypto === "undefined" ? undefined : crypto?.randomUUID?.();
+	return uuid ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
 function assertLedgerSize(text: string): void {

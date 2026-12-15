@@ -61,7 +61,7 @@ export function withSyncState(frontmatter: string, pending: boolean, baseline?: 
 export async function bodyBaseline(key: string | undefined, body: string): Promise<string | undefined> {
 	if (!key) return undefined;
 	try {
-		const subtle = globalThis.crypto?.subtle;
+		const subtle = crypto?.subtle;
 		if (!subtle) return undefined;
 		const bytes = new TextEncoder().encode(JSON.stringify(["keep-body-v1", key, stripManagedImageEmbeds(body).trim()]));
 		const digest = await subtle.digest("SHA-256", bytes);
