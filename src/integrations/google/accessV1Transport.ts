@@ -80,7 +80,7 @@ async function send(
 		const finish = (result?: AccessWireResponse, transient = false) => {
 			if (done) return;
 			done = true;
-			globalThis.clearTimeout(timer);
+			window.clearTimeout(timer);
 			for (const resource of [activeResponse, activeRequest, activeAgent]) {
 				try {
 					resource?.destroy();
@@ -100,8 +100,7 @@ async function send(
 		};
 		// Legacy backend requests had no client total deadline. Do not shorten an
 		// admitted paid/mutation operation to Google's separate auth deadline.
-		const timer =
-			deadlineMs === undefined ? undefined : globalThis.setTimeout(() => finish(undefined, true), deadlineMs);
+		const timer = deadlineMs === undefined ? undefined : window.setTimeout(() => finish(undefined, true), deadlineMs);
 		try {
 			// proxyEnv is recognized by recent Node; older Node ignores it and own agents do not read proxy env.
 			const agent = new https.Agent({
