@@ -1,7 +1,8 @@
 import { t, getUiTranslator } from "../../lang/ui";
 import { normalizeLanguagePreference, refreshUiLanguage } from "../../lang/ui";
+import type { MessageKey } from "../../lang/types";
 import KeepSidianPlugin from "main";
-import { PluginSettingTab, App, Notice, Platform, Setting } from "obsidian";
+import { PluginSettingTab, App, Notice, Platform, Setting, requireApiVersion } from "obsidian";
 import { exchangeOauthToken } from "../../integrations/google/keepToken";
 import { getTokenHelperState, isTokenHelperInstalled, runTokenHelper } from "@integrations/google/tokenHelper";
 import {
@@ -22,8 +23,15 @@ import {
 	addSyncTokenSetting as addSyncTokenSettingSection,
 } from "./KeepSidianSettingsTab/tokenSettings";
 
+interface SettingsSection {
+	name: MessageKey;
+	aliases: MessageKey[];
+	render: (container: HTMLElement) => void | Promise<void>;
+}
+
 export class KeepSidianSettingsTab extends PluginSettingTab {
 	private plugin: KeepSidianPlugin;
+	private sectionsReady?: Promise<void>;
 
 	constructor(app: App, plugin: KeepSidianPlugin) {
 		super(app, plugin);
@@ -49,19 +57,147 @@ export class KeepSidianSettingsTab extends PluginSettingTab {
 		return trimmed.length >= 20;
 	}
 
+	// Obsidian 1.13+ indexes these definitions at registration. Only render callbacks may start I/O.
+	getSettingDefinitions() {
+		return this.settingsSections().map(({ name, aliases, render }) => ({
+			name: t(name),
+			aliases: aliases.map((key) => t(key)),
+			render: (setting: Setting) => {
+				// Keep the search target, but avoid nesting setting rows inside another control row.
+				setting.settingEl.classList.remove("setting-item");
+				setting.settingEl.empty();
+				const container = this.localizedContainer(setting.settingEl);
+				const ready = render(container);
+				if (ready) this.sectionsReady = ready;
+			},
+		}));
+	}
+
 	display(): void {
 		void this.renderSettings();
 	}
 
-	private async renderSettings(focusRole?: "language" | "draft-translations"): Promise<void> {
-		const focusedRole = focusRole ?? (this.containerEl.contains(document.activeElement)
-			? document.activeElement?.closest("[data-keepsidian-role]")?.getAttribute("data-keepsidian-role") : null);
-		this.containerEl.empty();
+	private async renderSettings(
+		// The pinned Obsidian 1.12 types predate SettingTab.update().
+		this: KeepSidianSettingsTab & { update?: () => void },
+		focusRole?: "language" | "draft-translations"
+	): Promise<void> {
+		const focusedRole =
+			focusRole ??
+			(this.containerEl.contains(document.activeElement)
+				? document.activeElement?.closest("[data-keepsidian-role]")?.getAttribute("data-keepsidian-role")
+				: null);
+		if (requireApiVersion("1.13.0")) {
+			this.update?.();
+			await this.sectionsReady;
+		} else {
+			this.containerEl.empty();
+			const container = this.localizedContainer(this.containerEl);
+			for (const section of this.settingsSections()) {
+				const ready = section.render(container);
+				if (ready) await ready;
+			}
+		}
+		if (focusedRole === "language" || focusedRole === "draft-translations") {
+			this.containerEl.querySelector<HTMLElement>(`[data-keepsidian-role="${focusedRole}"]`)?.focus();
+		}
+	}
+
+	private localizedContainer(parent: HTMLElement): HTMLElement {
 		this.containerEl.classList.add("keepsidian-settings-tab");
-		// Each async render owns a child. A superseded render can only finish in its detached child.
-		const containerEl = this.containerEl.createDiv();
-		containerEl.classList.add("keepsidian-localized-settings");
-		containerEl.lang = getUiTranslator().locale;
+		const container = parent.createDiv();
+		container.classList.add("keepsidian-localized-settings");
+		container.lang = getUiTranslator().locale;
+		return container;
+	}
+
+	private settingsSections(): SettingsSection[] {
+		const divider = (el: HTMLElement) => el.createEl("hr", { cls: "keepsidian-settings-hr" });
+		// Both sections check subscription status. Let the first finish populating the cache.
+		let syncReady: Promise<void> | undefined;
+		return [
+			{
+				name: "language.name",
+				aliases: ["language.heading", "language.drafts"],
+				render: (el) => {
+					this.addLanguageSettings(el);
+					this.addSupportSection(el);
+				},
+			},
+			{
+				name: "settings.email.name",
+				aliases: ["settings.email.description"],
+				render: (el) => {
+					new Setting(el).setName(t("settings.retrieve")).setHeading();
+					this.addEmailSetting(el);
+				},
+			},
+			{
+				name: "settings.token.name",
+				aliases: Platform.isDesktopApp
+					? ["settings.retrieve", "settings.token.guided", "settings.token.manual", "settings.debug.name"]
+					: ["settings.retrieve", "settings.token.mobileInstructions"],
+				render: (el) => {
+					this.addSyncTokenSetting(el);
+					divider(el);
+				},
+			},
+			{
+				name: "settings.saveLocation.name",
+				aliases: ["common.notes", "settings.filename.name", "settings.images.name"],
+				render: (el) => {
+					new Setting(el).setName(t("common.notes")).setHeading();
+					this.addSaveLocationSetting(el);
+					divider(el);
+				},
+			},
+			{
+				name: "settings.background.heading",
+				aliases: [
+					"settings.background.name",
+					"settings.interval.name",
+					"settings.keepArchiveCopies.name",
+					"settings.twoWay.heading",
+					"settings.backup.name",
+					"settings.optIn.name",
+					"settings.twoWay.name",
+					"settings.twoWay.background",
+				],
+				render: (el) => {
+					syncReady = this.addAutoSyncSettings(el).then(() => {
+						divider(el);
+					});
+					return syncReady;
+				},
+			},
+			{
+				name: "supporter.heading",
+				aliases: [
+					"supporter.key.name",
+					"supporter.subscribe",
+					"supporter.billing",
+					"supporter.include.name",
+					"supporter.exclude.name",
+					"supporter.colors.name",
+					"supporter.pinned.name",
+					"supporter.archived.name",
+					"supporter.smartTitles.name",
+					"supporter.autoTags.name",
+					"settings.maxTags",
+					"settings.tagPrefix",
+					"settings.existingTags",
+				],
+				render: async (el) => {
+					await syncReady;
+					await this.addSubscriptionSettings(el);
+					divider(el);
+					this.addSupportSection(el);
+				},
+			},
+		];
+	}
+
+	private addLanguageSettings(containerEl: HTMLElement): void {
 		new Setting(containerEl).setName(t("language.heading")).setHeading();
 		new Setting(containerEl)
 			.setName(t("language.name"))
@@ -122,22 +258,6 @@ export class KeepSidianSettingsTab extends PluginSettingTab {
 				description.id = `keepsidian-${role}-description`;
 				control?.setAttribute("aria-describedby", description.id);
 			}
-		}
-		this.addSupportSection(containerEl);
-		new Setting(containerEl).setName(t("settings.retrieve")).setHeading();
-		this.addEmailSetting(containerEl);
-		this.addSyncTokenSetting(containerEl);
-		containerEl.createEl("hr", { cls: "keepsidian-settings-hr" });
-		new Setting(containerEl).setName(t("common.notes")).setHeading();
-		this.addSaveLocationSetting(containerEl);
-		containerEl.createEl("hr", { cls: "keepsidian-settings-hr" });
-		await this.addAutoSyncSettings(containerEl);
-		containerEl.createEl("hr", { cls: "keepsidian-settings-hr" });
-		await this.addSubscriptionSettings(containerEl);
-		containerEl.createEl("hr", { cls: "keepsidian-settings-hr" });
-		this.addSupportSection(containerEl);
-		if (focusedRole === "language" || focusedRole === "draft-translations") {
-			containerEl.querySelector<HTMLElement>(`[data-keepsidian-role="${focusedRole}"]`)?.focus();
 		}
 	}
 

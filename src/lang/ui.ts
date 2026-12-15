@@ -1,4 +1,4 @@
-import * as obsidian from "obsidian";
+import { getLanguage, requireApiVersion } from "obsidian";
 import { createTranslator } from "./index";
 import type { MessageKey, MessageParameters } from "./types";
 
@@ -44,7 +44,7 @@ export function normalizeLanguagePreference(value: unknown): LanguagePreference 
 
 export function getAppLanguage(): string {
 	try {
-		return typeof obsidian.getLanguage === "function" ? obsidian.getLanguage() : "en";
+		return requireApiVersion("1.8.7") ? getLanguage() : "en";
 	} catch {
 		return "en";
 	}

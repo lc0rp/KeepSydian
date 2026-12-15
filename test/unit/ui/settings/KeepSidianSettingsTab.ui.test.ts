@@ -428,6 +428,7 @@ jest.mock("obsidian", () => {
 
 	return {
 		...actual,
+		requireApiVersion: () => false,
 		Setting,
 		PluginSettingTab,
 		Platform: { isDesktopApp: true, isMobileApp: false },

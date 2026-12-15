@@ -1,9 +1,10 @@
 /**
  * @jest-environment jsdom
  */
-import { App, PluginSettingTab, Notice, Platform } from "obsidian";
+import { App, PluginSettingTab, Notice, Platform, Setting, requireApiVersion } from "obsidian";
 import { KeepSidianSettingsTab } from "../../../../src/ui/settings/KeepSidianSettingsTab";
 import KeepSidianPlugin from "../../../../src/main";
+import { bindUiLanguage, refreshUiLanguage } from "../../../../src/lang/ui";
 import { SubscriptionService } from "services/subscription";
 import { DEFAULT_SETTINGS } from "../../../../src/types/keepsidian-plugin-settings";
 import { exchangeOauthToken } from "../../../../src/integrations/google/keepToken";
@@ -124,6 +125,7 @@ const createElImpl = function createEl(
 // Mock obsidian
 jest.mock("obsidian", () => ({
 	...jest.requireActual("obsidian"),
+	requireApiVersion: jest.fn(() => false),
 	requestUrl: jest.fn(),
 	Notice: jest.fn(),
 	setIcon: jest.fn(),
@@ -233,6 +235,19 @@ describe("KeepSidianSettingsTab", () => {
 		const spyAddSubscriptionSettings = jest.spyOn(settingsTabInternals, "addSubscriptionSettings");
 		const spyAddSupportSection = jest.spyOn(settingsTabInternals, "addSupportSection");
 
+		let definitions = settingsTab.getSettingDefinitions();
+		expect(plugin.subscriptionService.isSubscriptionActive).not.toHaveBeenCalled();
+		expect(definitions.flatMap(({ name, aliases }) => [name, ...aliases])).toEqual(
+			expect.arrayContaining([
+				"Interface language",
+				"Email",
+				"Sync token",
+				"Note filename",
+				"Sync interval (hours)",
+				"Supporter key",
+			])
+		);
+
 		await settingsTabInternals.renderSettings();
 
 		expect(spyAddEmailSetting).toHaveBeenCalled();
@@ -262,6 +277,51 @@ describe("KeepSidianSettingsTab", () => {
 			"Wizard downloaded. The wizard opens a web browser, guides you through sign-in and gets your token. You need to download a small open-source tool first."
 		);
 		expect(guidedRetrieval?.textContent).not.toContain("[object DocumentFragment]");
+
+		// Simulate the host rebuilding its rows on update(), then compare with legacy display.
+		const update = jest.fn(() => {
+			settingsTab.containerEl.empty();
+			definitions = settingsTab.getSettingDefinitions();
+			for (const definition of definitions) {
+				definition.render(new Setting(settingsTab.containerEl).setName(definition.name));
+			}
+		});
+		Object.assign(settingsTab, { update });
+		jest.mocked(requireApiVersion).mockReturnValueOnce(true);
+		await settingsTabInternals.renderSettings();
+		expect(update).toHaveBeenCalledTimes(1);
+		expect(settingsTab.containerEl.querySelectorAll(".keepsidian-localized-settings > hr")).toHaveLength(4);
+		expect(settingsTab.containerEl.querySelector(".setting-item .setting-item")).toBeNull();
+		expect(
+			Array.from(settingsTab.containerEl.querySelectorAll(".setting-item-name")).map(
+				(element) => element.firstChild?.textContent ?? element.textContent
+			)
+		).toEqual(settingNames);
+
+		const unbind = bindUiLanguage(() => plugin.settings);
+		try {
+			plugin.settings.useDraftTranslations = true;
+			plugin.saveSettings = jest.fn().mockResolvedValue(undefined);
+			jest.mocked(requireApiVersion).mockImplementation((version) => version === "1.13.0");
+			const language = settingsTab.containerEl.querySelector<HTMLSelectElement>('[data-keepsidian-role="language"]')!;
+			language.value = "de";
+			language.dispatchEvent(new Event("change"));
+			await new Promise((resolve) => window.setTimeout(resolve, 0));
+			expect(update).toHaveBeenCalledTimes(2);
+			expect(plugin.settings.language).toBe("de");
+			expect(definitions.flatMap(({ name, aliases }) => [name, ...aliases])).toEqual(
+				expect.arrayContaining(["Sprache der Oberfläche", "Dateiname der Notiz"])
+			);
+			const email = settingsTab.containerEl.querySelector<HTMLInputElement>('input[type="text"]')!;
+			email.value = "edited@example.com";
+			email.dispatchEvent(new Event("input"));
+			expect(plugin.settings.email).toBe("edited@example.com");
+			expect(plugin.saveSettings).toHaveBeenCalledTimes(2);
+		} finally {
+			jest.mocked(requireApiVersion).mockReturnValue(false);
+			unbind();
+			refreshUiLanguage();
+		}
 	});
 
 	test("should hide helper retrieval on mobile", async () => {
