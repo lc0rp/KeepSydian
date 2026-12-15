@@ -61,10 +61,12 @@ export async function buildDeletionPlan(plugin: KeepSidianPlugin): Promise<Prepa
 		entries: [],
 		candidates: [],
 	};
-	// A date or title pattern does not authorize deletion across its static prefix.
+	// A pattern, sanitized path or case-insensitive match must not authorize
+	// deleting notes in another tree. Keep the download itself available.
 	const scope = prepared.rootFolder;
-	if (scope.includes("{") && resolveLogBaseFolder(plugin.app, plugin.settings) !== scope) {
-		await logSync(plugin, "Skipped local deletion review because the sync folder pattern has no single loaded folder.");
+	if (!plugin.settings.saveLocation.trim() || resolveLogBaseFolder(plugin.app, plugin.settings) !== scope ||
+		(scope && plugin.app.vault.getAbstractFileByPath(scope)?.path !== scope)) {
+		await logSync(plugin, "Skipped local deletion review because the configured folder has no exact loaded match.");
 		return prepared;
 	}
 	const byUrl = new Map<string, DeletionCandidate[]>();

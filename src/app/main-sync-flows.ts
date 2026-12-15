@@ -30,7 +30,7 @@ import {
 	type PreparedLocalDeletions,
 } from "@features/keep/local-deletions/plan";
 import { normalizeMergeAction } from "@features/keep/domain/merge-action";
-import { ensureFolder, normalizePathSafe } from "@services/paths";
+import { ensureFolder, normalizePathSafe, syncLogFolder } from "@services/paths";
 import { resolveLogBaseFolder } from "@services/note-path-resolver";
 import { SyncAttempt } from "@app/sync-attempt";
 import { prepareSyncLog } from "@app/logging";
@@ -552,7 +552,7 @@ export async function openLatestSyncLogFlow(plugin: KeepSidianPlugin): Promise<v
 		return;
 	}
 	let logPath = plugin.lastSyncLogPath;
-	const logsFolder = normalizePathSafe(`${resolveLogBaseFolder(plugin.app, plugin.settings)}/_KeepSidianLogs`);
+	const logsFolder = syncLogFolder(resolveLogBaseFolder(plugin.app, plugin.settings));
 	if (!logPath) {
 		if (typeof adapter.list === "function") {
 			try {

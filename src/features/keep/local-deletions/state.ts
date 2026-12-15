@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { effectiveSaveLocation } from "../../../types/keepsidian-plugin-settings";
 import { canonicalKeepUrl } from "@integrations/server/keepDeletions";
 import { KEEP_REVISION_PATTERN } from "@integrations/server/keepTrash";
 import { KEEPSIDIAN_SERVER_URL } from "../../../config";
@@ -13,7 +14,7 @@ export function isSafeVaultPath(path: string, allowRoot = false): boolean {
 }
 
 export function deletionScope(saveLocation: string): string {
-	const scope = saveLocation.trim().replace(/^\/+|\/+$/g, "");
+	const scope = effectiveSaveLocation(saveLocation).replace(/^\/+|\/+$/g, "");
 	if (!isSafeVaultPath(scope, true) || scope.split("/")[0]?.toLowerCase() === ".trash") {
 		throw new Error("The sync folder is not a safe active vault-relative path.");
 	}

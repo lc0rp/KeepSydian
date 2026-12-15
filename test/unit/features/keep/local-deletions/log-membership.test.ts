@@ -132,9 +132,9 @@ it.each([
 	expect(scan.identities.get(keepUrl("a"))).toEqual([path]);
 });
 
-it.each(["", "/Some Folder/Synced/"])("uses the actual logger root for the configured scope '%s'", async (location) => {
+it.each(["", "/", "/Some Folder/Synced/"])("uses the actual logger root for the configured scope '%s'", async (location) => {
 	fixture.plugin.settings.saveLocation = location;
-	const prefix = location.replace(/^\//, "");
+	const prefix = (location || "/KeepSidian/").replace(/^\//, "");
 	const logPath = await prepareLog();
 	fixture.put(prefix + "root-note.md", noteText("a"));
 	fixture.put(prefix + "Archive/_KeepSidianLogs/user.txt", noteText("b"));
@@ -144,7 +144,7 @@ it.each(["", "/Some Folder/Synced/"])("uses the actual logger root for the confi
 	expect(scan.paths.has(logPath)).toBe(false);
 	expect(scan.identities.get(keepUrl("a"))).toEqual([prefix + "root-note.md"]);
 	expect(scan.identities.get(keepUrl("b"))).toEqual([prefix + "Archive/_KeepSidianLogs/user.txt"]);
-	expect(fixture.vault.getRoot).toHaveBeenCalledTimes(location ? 0 : 2);
+	expect(fixture.vault.getRoot).toHaveBeenCalledTimes(location === "/" ? 2 : 0);
 	expect(fixture.vault.getFiles).not.toHaveBeenCalled();
 });
 

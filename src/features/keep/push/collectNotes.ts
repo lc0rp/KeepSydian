@@ -1,3 +1,4 @@
+import { effectiveSaveLocation } from "../../../types/keepsidian-plugin-settings";
 import { arrayBufferToBase64 } from "obsidian";
 import type KeepSidianPlugin from "@app/main";
 import { extractFrontmatter, getFrontmatterStringValue } from "../domain/note";
@@ -123,7 +124,7 @@ function deriveNoteTitle(relativePath: string): string {
 
 export async function collectNotesToPush(plugin: KeepSidianPlugin, forcePaths: readonly string[] = [], readOnly = false): Promise<CollectedNotesResult> {
 	const adapter = plugin.app.vault.adapter as VaultAdapter;
-	const saveLocation = plugin.settings.saveLocation;
+	const saveLocation = effectiveSaveLocation(plugin.settings.saveLocation);
 	const forced = new Set(forcePaths.map(normalizePathSafe));
 	if (!readOnly) await ensurePascalCaseFrontmatter(plugin);
 	const markdownFiles = await listMarkdownFilesRecursively(adapter, saveLocation);

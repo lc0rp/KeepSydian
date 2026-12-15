@@ -10,7 +10,7 @@ jest.mock("../../../src/services/logger", () => ({
 
 jest.mock("../../../src/services/paths", () => ({
         ensureFile: jest.fn().mockResolvedValue(undefined),
-        normalizePathSafe: jest.fn((value: string) => value),
+        syncLogFolder: jest.requireActual("../../../src/services/paths").syncLogFolder,
 }));
 
 import { logSync, flushLogSync } from "../../../src/app/logging";

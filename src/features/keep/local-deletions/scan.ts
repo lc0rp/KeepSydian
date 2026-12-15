@@ -2,7 +2,7 @@ import { TFile, type TAbstractFile, type TFolder, type Vault } from "obsidian";
 import type KeepSidianPlugin from "@app/main";
 import { canonicalKeepUrl } from "@integrations/server/keepDeletions";
 import { resolveLogBaseFolder } from "@services/note-path-resolver";
-import { normalizePathSafe } from "@services/paths";
+import { syncLogFolder } from "@services/paths";
 import { extractFrontmatter } from "../domain/note";
 import { deletionScope, isSafeVaultPath, isWithinScope, sha256 } from "./state";
 
@@ -66,7 +66,7 @@ export function loadedScopeFiles(
 
 /** Match the logger's resolved directory, including its vault-root default. */
 export function resolveMembershipLogFolder(plugin: KeepSidianPlugin): string {
-	return normalizePathSafe(`${resolveLogBaseFolder(plugin.app, plugin.settings)}/_KeepSidianLogs`);
+	return syncLogFolder(resolveLogBaseFolder(plugin.app, plugin.settings));
 }
 
 /** Exclude only root Trash, our index and the exact owned log subtree. */

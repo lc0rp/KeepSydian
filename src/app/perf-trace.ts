@@ -1,5 +1,5 @@
 import type KeepSidianPlugin from "@app/main";
-import { ensureParentFolderForFile, normalizePathSafe } from "@services/paths";
+import { ensureParentFolderForFile, normalizePathSafe, syncLogFolder } from "@services/paths";
 import { resolveLogBaseFolder } from "@services/note-path-resolver";
 
 const TEMP_SAVE_LOCATION_PATTERN = /(^|\/)KeepSidianTemp/i;
@@ -10,9 +10,7 @@ function shouldWritePerfTrace(plugin: KeepSidianPlugin): boolean {
 }
 
 function getTracePath(plugin: KeepSidianPlugin): string {
-	return normalizePathSafe(
-		`${resolveLogBaseFolder(plugin.app, plugin.settings)}/_KeepSidianLogs/perf-trace.ndjson`
-	);
+	return `${syncLogFolder(resolveLogBaseFolder(plugin.app, plugin.settings))}/perf-trace.ndjson`;
 }
 
 export async function appendPerfTrace(

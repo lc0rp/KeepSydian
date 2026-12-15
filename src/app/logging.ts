@@ -1,6 +1,6 @@
 import type KeepSidianPlugin from "@app/main";
 import { appendLog } from "../services/logger";
-import { ensureFile, normalizePathSafe } from "../services/paths";
+import { ensureFile, syncLogFolder } from "../services/paths";
 import { Notice } from "obsidian";
 import { resolveLogBaseFolder } from "@services/note-path-resolver";
 
@@ -103,7 +103,7 @@ export async function prepareSyncLog(plugin: KeepSidianPlugin): Promise<string |
 	const currentDate = new Date().toISOString();
 	const syncLogFile = `${currentDate.slice(0, 10)}.md`;
 	const logBaseFolder = resolveLogBaseFolder(plugin.app, plugin.settings);
-	const logPath = normalizePathSafe(`${logBaseFolder}/_KeepSidianLogs/${syncLogFile}`);
+	const logPath = `${syncLogFolder(logBaseFolder)}/${syncLogFile}`;
 
 	try {
 		await ensureFile(plugin.app, logPath);

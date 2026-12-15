@@ -12,6 +12,9 @@ import {
 
 describe("note-path-resolver", () => {
 	it.each([
+		["", "KeepSidian"],
+		["   ", "KeepSidian"],
+		["/", ""],
 		["/Keep/{note.year}/{note.month}", "Keep"],
 		["Keep/{now.date}", "Keep"],
 		["Keep/{title}", "Keep"],

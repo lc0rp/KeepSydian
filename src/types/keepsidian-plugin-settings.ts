@@ -113,6 +113,11 @@ export const DEFAULT_SETTINGS: KeepSidianPluginSettings = {
 	keepArchiveCopiesEnabled: true,
 };
 
+/** A cleared input uses the note destination default. Only an explicit slash selects the vault root. */
+export function effectiveSaveLocation(value: string): string {
+	return value.trim() || NEW_INSTALL_SAVE_LOCATION;
+}
+
 export function normalizeRootedVaultPath(value: string): string {
 	const trimmedValue = value.trim();
 	if (!trimmedValue) {

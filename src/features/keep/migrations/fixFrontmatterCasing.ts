@@ -1,3 +1,4 @@
+import { effectiveSaveLocation } from "../../../types/keepsidian-plugin-settings";
 import type KeepSidianPlugin from "@app/main";
 import { parseYaml } from "obsidian";
 import { normalizePathSafe } from "@services/paths";
@@ -45,7 +46,7 @@ async function runFrontmatterFix(plugin: KeepSidianPlugin): Promise<void> {
 		return;
 	}
 
-	const saveLocation = normalizePathSafe(plugin.settings.saveLocation);
+	const saveLocation = normalizePathSafe(effectiveSaveLocation(plugin.settings.saveLocation));
 	let encounteredError = false;
 	let markdownFiles: string[] = [];
 

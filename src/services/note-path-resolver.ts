@@ -1,6 +1,7 @@
 import { normalizePath } from "obsidian";
 import { assertRelativePath, portableComponent, portableFile } from "./portable-path";
 import {
+	effectiveSaveLocation,
 	DEFAULT_NOTE_FILE_NAME_PATTERN,
 	DEFAULT_SAVE_LOCATION_MODE,
 	LEGACY_SAVE_LOCATION,
@@ -132,14 +133,13 @@ export function resolveNoteDate(note: NoteDateLike): Date {
 }
 
 export function resolveCustomSaveLocation(pattern: string, note: NoteDateLike): string {
-	const effectivePattern = pattern.trim() || NEW_INSTALL_SAVE_LOCATION;
+	const effectivePattern = effectiveSaveLocation(pattern);
 	return sanitizePatternPath(resolvePattern(effectivePattern, buildPatternValues(note)));
 }
 
 /** Search every resolved folder, including old dates and titles, by stable ID. */
 export function resolveNoteLookupRoot(pattern: string): string {
-	const parts = pattern
-		.trim()
+	const parts = effectiveSaveLocation(pattern)
 		.split("/")
 		.filter((part) => part.length > 0);
 	const dynamic = parts.findIndex((part) => /[{}]/.test(part));

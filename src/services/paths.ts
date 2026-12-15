@@ -24,6 +24,11 @@ export function normalizePathSafe(p: string): string {
 	return p.replace(/\\/g, "/").replace(/\/+/g, "/");
 }
 
+/** The root is an empty vault-relative path, never an absolute filesystem prefix. */
+export function syncLogFolder(base: string): string {
+	return base ? normalizePathSafe(`${base}/_KeepSidianLogs`) : "_KeepSidianLogs";
+}
+
 export function dirnameSafe(p: string): string {
 	const path = normalizePathSafe(p);
 	const idx = path.lastIndexOf("/");

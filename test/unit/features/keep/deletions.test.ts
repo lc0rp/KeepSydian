@@ -6,6 +6,7 @@ jest.mock("@integrations/server/keepDeletions", () => ({
 jest.mock("@app/logging", () => ({ logSync: jest.fn().mockResolvedValue(undefined) }));
 
 import { TFile } from "obsidian";
+import { deletionScope } from "../../../../src/features/keep/local-deletions/state";
 import { loadedFolder } from "./local-deletions/support";
 import { logSync } from "@app/logging";
 import type KeepSidianPlugin from "@app/main";
@@ -95,13 +96,41 @@ it("does not request deletion evidence for a vault with no previously synced not
 	expect((await buildDeletionPlan(plugin)).entries).toEqual([]);
 	expect(fetchDeleted).not.toHaveBeenCalled();
 	plugin.settings.saveLocation = "Unavailable";
-	await expect(buildDeletionPlan(plugin)).rejects.toThrow("not loaded");
+	expect((await buildDeletionPlan(plugin)).entries).toEqual([]);
 	plugin.settings.saveLocation = "Keep/{note.year}";
 	add("Keep/2024/Archived.md", body("two"));
 	add("Keep/{note.year}/Literal.md", body("one"));
 	expect((await buildDeletionPlan(plugin)).entries).toEqual([]);
-	expect(logSync).toHaveBeenCalledWith(plugin, expect.stringContaining("sync folder pattern"));
+	expect(logSync).toHaveBeenCalledWith(plugin, expect.stringContaining("Skipped local deletion review"));
 	expect(fetchDeleted).not.toHaveBeenCalled();
+});
+
+it("uses the default note folder for blank membership settings and honors explicit root", () => {
+	expect(deletionScope("")).toBe("KeepSidian");
+	expect(deletionScope("  ")).toBe("KeepSidian");
+	expect(deletionScope("/")).toBe("");
+});
+
+it.each([
+	["/Keep: Notes", "Keep_ Notes"],
+	["/Keep /Notes", "Keep/Notes"],
+	["/google keep", "Google Keep"],
+	["", "Google Keep"],
+	["   ", "KeepSidian"],
+])("keeps downloads available without broadening deletion scope for %j", async (configured, loaded) => {
+	const { plugin, add, vault, settings } = setup();
+	settings.saveLocation = configured;
+	const inside = add(loaded + "/Matched.md", body("one"));
+	add("Unrelated/Outside.md", body("two"));
+	if (configured === "/google keep") {
+		// A case-insensitive lookup can return the folder with its actual spelling.
+		vault.getAbstractFileByPath.mockReturnValueOnce(loadedFolder(loaded, [inside]));
+	}
+	expect((await buildDeletionPlan(plugin)).entries).toEqual([]);
+	expect(vault.getRoot).not.toHaveBeenCalled();
+	expect(vault.read).not.toHaveBeenCalled();
+	expect(fetchDeleted).not.toHaveBeenCalled();
+	expect(logSync).toHaveBeenCalledWith(plugin, expect.stringContaining("Skipped local deletion review"));
 });
 
 it("does not infer deletion from an empty feed or from archive state", async () => {
