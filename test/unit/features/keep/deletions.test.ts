@@ -1,12 +1,16 @@
-jest.mock("obsidian");
+jest.mock("obsidian", () => ({
+	...jest.requireActual("obsidian"),
+	requireApiVersion: jest.fn(),
+}));
 jest.mock("@integrations/server/keepDeletions", () => ({
 	...jest.requireActual("@integrations/server/keepDeletions"),
 	fetchDeletedKeepUrls: jest.fn(),
 }));
 jest.mock("@app/logging", () => ({ logSync: jest.fn().mockResolvedValue(undefined) }));
 
-import { TFile } from "obsidian";
+import { TFile, requireApiVersion } from "obsidian";
 import { deletionScope } from "../../../../src/features/keep/local-deletions/state";
+import { t } from "../../../../src/lang/ui";
 import { loadedFolder } from "./local-deletions/support";
 import { logSync } from "@app/logging";
 import type KeepSidianPlugin from "@app/main";
@@ -48,6 +52,7 @@ function setup() {
 
 beforeEach(() => {
 	jest.clearAllMocks();
+	jest.mocked(requireApiVersion).mockReset().mockReturnValue(true);
 	fetchDeleted.mockReset().mockResolvedValue(new Set([keepUrl("one"), keepUrl("two")]));
 });
 
@@ -227,15 +232,22 @@ it.each(["none", "unknown", "missing", "unreadable", "changed"])("blocks the %s 
 	expect(vault.delete).not.toHaveBeenCalled();
 });
 
-it.each(["read-only", "unavailable"])("never retries through the vault when Obsidian trash is %s", async (reason) => {
+it.each(["read-only", "unavailable", "older host"])("refuses deletion without a vault fallback (%s)", async (reason) => {
 	const { plugin, add, vault, trashFile, files } = setup();
 	add("Keep/One.md", body("one"));
 	const prepared = await buildDeletionPlan(plugin);
-	if (reason === "unavailable") Object.assign(plugin.app.fileManager, { trashFile: undefined });
+	const access = jest.fn(() => trashFile);
+	if (reason === "older host") {
+		jest.mocked(requireApiVersion).mockReturnValue(false);
+		Object.defineProperty(plugin.app.fileManager, "trashFile", { get: access });
+	} else if (reason === "unavailable") Object.assign(plugin.app.fileManager, { trashFile: undefined });
 	else trashFile.mockRejectedValue(new Error(reason));
 	const callbacks = { onEntrySettled: jest.fn(), reportProgress: jest.fn() };
-	await expect(executeReviewedDeletions(plugin, prepared, new Set([prepared.entries[0].id]), callbacks)).rejects.toThrow(reason);
-	expect(trashFile).toHaveBeenCalledTimes(reason === "unavailable" ? 0 : 1);
+	const message = reason === "read-only" ? reason : t("deletion.trashUnavailable");
+	await expect(executeReviewedDeletions(plugin, prepared, new Set([prepared.entries[0].id]), callbacks)).rejects.toThrow(message);
+	expect(requireApiVersion).toHaveBeenCalledWith("1.6.6");
+	expect(access).not.toHaveBeenCalled();
+	expect(trashFile).toHaveBeenCalledTimes(reason === "read-only" ? 1 : 0);
 	expect(vault.trash).not.toHaveBeenCalled();
 	expect(vault.delete).not.toHaveBeenCalled();
 	expect(files.has("Keep/One.md")).toBe(true);
