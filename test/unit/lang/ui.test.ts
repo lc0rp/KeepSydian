@@ -7,6 +7,12 @@ import { resolveLoadedSettings } from "../../../src/types/keepsidian-plugin-sett
 import { deletionReviewSummary } from "../../../src/ui/modals/deletion-review";
 import { createPreparedSyncPlanFixture, createSyncPlanEntryFixture } from "../../utils/fixtures/sync-plan";
 
+jest.mock("obsidian", () => ({
+	__esModule: true,
+	...jest.requireActual<typeof import("../../mocks/obsidian")>("obsidian"),
+	requireApiVersion: jest.fn(() => true),
+}));
+
 describe("UI language preferences", () => {
 	let cleanup: () => void;
 	afterEach(() => {
@@ -15,6 +21,13 @@ describe("UI language preferences", () => {
 	it("guards the actual Obsidian language API when absent or throwing, preserving explicit overrides", () => {
 		const original = Object.getOwnPropertyDescriptor(obsidian, "getLanguage");
 		try {
+			const unavailable = jest.fn(() => "ru");
+			Object.defineProperty(obsidian, "getLanguage", { configurable: true, value: unavailable });
+			jest.mocked(obsidian.requireApiVersion).mockReturnValueOnce(false);
+			expect(getAppLanguage()).toBe("en");
+			expect(obsidian.requireApiVersion).toHaveBeenCalledWith("1.8.7");
+			expect(unavailable).not.toHaveBeenCalled();
+
 			for (const value of [
 				undefined,
 				() => {
