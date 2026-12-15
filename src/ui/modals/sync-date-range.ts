@@ -72,7 +72,7 @@ export function renderCustomScopeInputs(
 	const rangeId = `keepsidian-date-range-${++rangeSequence}`;
 	const createField = (field: "start" | "end", value: string) => {
 		const wrap = containerEl.createEl("label", { cls: "keepsidian-sync-center-scope-input-wrap" });
-		wrap.createEl("span", {
+		wrap.createSpan({
 			text: field === "start" ? t("scope.start") : t("scope.end"),
 			cls: "keepsidian-sync-center-scope-input-label",
 		});
@@ -84,7 +84,7 @@ export function renderCustomScopeInputs(
 		input.disabled = state.disabled;
 		input.setAttribute("aria-label", `${t(field === "start" ? "scope.start" : "scope.end")} (${INPUT_FORMAT})`);
 		input.setAttribute("data-keepsidian-role", field === "start" ? "custom-since-input" : "custom-until-input");
-		const helper = containerEl.createEl("div", { cls: "keepsidian-sync-center-scope-helper" });
+		const helper = containerEl.createDiv({ cls: "keepsidian-sync-center-scope-helper" });
 		helper.id = `${rangeId}-${field}-help`;
 		input.setAttribute("aria-describedby", helper.id);
 		return { input, helper };

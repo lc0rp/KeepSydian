@@ -119,6 +119,12 @@ function enhanceElement<T extends HTMLElement>(element: T): T & EnhancableHTMLEl
 		};
 	}
 
+	if (!enhanced.createSpan) {
+		enhanced.createSpan = function createSpan(options, callback) {
+			return this.createEl("span", options, callback);
+		};
+	}
+
 	if (!enhanced.empty) {
 		enhanced.empty = function empty(this: EnhancableHTMLElement): void {
 			this.innerHTML = "";

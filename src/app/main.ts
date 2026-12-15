@@ -311,7 +311,7 @@ export default class KeepSidianPlugin extends Plugin {
 			return;
 		}
 
-		const fragment = doc.createDocumentFragment();
+		const fragment = doc.adoptNode(createFragment());
 		fragment.createDiv({
 			cls: "keepsidian-notice-heading",
 			text: t("gate.heading"),
