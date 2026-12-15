@@ -151,6 +151,16 @@ describe("KeepSidianSettingsTab", () => {
 	let plugin: KeepSidianPlugin;
 	let settingsTab: KeepSidianSettingsTab;
 	let settingsTabInternals: KeepSidianSettingsTabInternals;
+	const expectLayoutHooks = () => {
+		const root = settingsTab.containerEl;
+		const language = ".keepsidian-localized-settings .setting-item-control.keepsidian-language-control";
+		const token = ".keepsidian-localized-settings .setting-item.keepsidian-token-setting";
+		expect(root.querySelectorAll(language)).toHaveLength(1);
+		expect(root.querySelector(`${language} > select[data-keepsidian-role="language"]`)).toBeTruthy();
+		expect(root.querySelectorAll(token)).toHaveLength(1);
+		expect(root.querySelector(`${token} .setting-item-control input[type="password"]`)).toBeTruthy();
+	};
+
 	const helperManifest = {
 		version: "0.1.0",
 		protocolVersion: 1,
@@ -250,6 +260,7 @@ describe("KeepSidianSettingsTab", () => {
 
 		await settingsTabInternals.renderSettings();
 
+		expectLayoutHooks();
 		expect(spyAddEmailSetting).toHaveBeenCalled();
 		expect(spyAddSyncTokenSetting).toHaveBeenCalled();
 		expect(spyAddSaveLocationSetting).toHaveBeenCalled();
@@ -300,6 +311,7 @@ describe("KeepSidianSettingsTab", () => {
 		jest.mocked(requireApiVersion).mockReturnValueOnce(true);
 		await settingsTabInternals.renderSettings();
 		expect(update).toHaveBeenCalledTimes(1);
+		expectLayoutHooks();
 		expect(settingsTab.containerEl.querySelectorAll(".keepsidian-localized-settings > hr")).toHaveLength(4);
 		expect(settingsTab.containerEl.querySelector(".setting-item .setting-item")).toBeNull();
 		expect(
@@ -353,6 +365,7 @@ describe("KeepSidianSettingsTab", () => {
 
 		await settingsTabInternals.renderSettings();
 
+		expectLayoutHooks();
 		expect(settingsTab.containerEl.textContent).toContain("On mobile, use a token synced from desktop");
 		expect(settingsTab.containerEl.textContent).toContain("How to get a token");
 		expect(settingsTab.containerEl.textContent).not.toContain("Option 1:");

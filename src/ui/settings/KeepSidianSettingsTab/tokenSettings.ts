@@ -16,6 +16,7 @@ interface TokenSettingOptions {
 export function addSyncTokenSetting(containerEl: HTMLElement, options: TokenSettingOptions): void {
 	const { plugin } = options;
 	const tokenSetting = new Setting(containerEl)
+		.setClass("keepsidian-token-setting")
 		.setName(t("settings.token.name"))
 		.setDesc(t(Platform.isMobileApp ? "settings.token.description.mobile" : "settings.token.description.desktop"));
 
