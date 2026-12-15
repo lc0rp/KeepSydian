@@ -1,7 +1,4 @@
 import { Platform } from "obsidian";
-import type { ClientRequest, IncomingMessage } from "http";
-import type { Agent } from "https";
-import type { Buffer } from "buffer";
 import { KEEPSIDIAN_SERVER_URL } from "../../config";
 import { AccessV1RequestError } from "@services/errors";
 import { mobileAccessRequest, requireMobileFetch } from "./accessV1MobileTransport";
@@ -11,6 +8,10 @@ declare const require: ((moduleId: string) => unknown) | undefined;
 function loadNodeModule<T>(moduleId: string): T {
 	if (typeof require !== "function") throw new Error("Desktop transport is unavailable.");
 	return require(moduleId) as T;
+}
+
+interface Destroyable {
+	destroy(): void;
 }
 
 export const GOOGLE_AUTH_URL = "https://android.clients.google.com/auth";
@@ -68,17 +69,19 @@ async function send(
 	)
 		throw new Error("Invalid secure request.");
 	return new Promise((resolve, reject) => {
-		let req: ClientRequest | undefined, res: IncomingMessage | undefined, agent: Agent | undefined;
+		let activeRequest: Destroyable | undefined;
+		let activeResponse: (Destroyable & { statusCode?: number }) | undefined;
+		let activeAgent: Destroyable | undefined;
 		let done = false,
 			verified = false,
 			sent = false,
 			size = 0;
-		let chunks: Buffer[] = [];
+		let chunks: Uint8Array[] = [];
 		const finish = (result?: AccessWireResponse, transient = false) => {
 			if (done) return;
 			done = true;
-			clearTimeout(timer);
-			for (const resource of [res, req, agent]) {
+			globalThis.clearTimeout(timer);
+			for (const resource of [activeResponse, activeRequest, activeAgent]) {
 				try {
 					resource?.destroy();
 				} catch {
@@ -89,24 +92,26 @@ async function send(
 			body = "";
 			if (result) resolve(result);
 			else if (acceptHttpErrors) {
-				const failure = new AccessV1RequestError(res?.statusCode);
+				const failure = new AccessV1RequestError(activeResponse?.statusCode);
 				failure.responseRejected = !transient;
-				failure.transportFailure = transient && (!res?.statusCode || res.statusCode < 400);
+				failure.transportFailure = transient && (!activeResponse?.statusCode || activeResponse.statusCode < 400);
 				reject(failure);
 			} else reject(new Error("Secure request failed; it was not retried."));
 		};
 		// Legacy backend requests had no client total deadline. Do not shorten an
 		// admitted paid/mutation operation to Google's separate auth deadline.
-		const timer = deadlineMs === undefined ? undefined : setTimeout(() => finish(undefined, true), deadlineMs);
+		const timer =
+			deadlineMs === undefined ? undefined : globalThis.setTimeout(() => finish(undefined, true), deadlineMs);
 		try {
 			// proxyEnv is recognized by recent Node; older Node ignores it and own agents do not read proxy env.
-			agent = new https.Agent({
+			const agent = new https.Agent({
 				keepAlive: false,
 				maxCachedSessions: 0,
 				rejectUnauthorized: true,
 				...{ proxyEnv: {} },
 			});
-			req = https.request(
+			activeAgent = agent;
+			const req = https.request(
 				{
 					protocol: "https:",
 					hostname: url.hostname,
@@ -128,8 +133,8 @@ async function send(
 						"Accept-Encoding": "identity",
 					},
 				},
-				(response) => {
-					res = response;
+				(res) => {
+					activeResponse = res;
 					res.on("error", () => finish(undefined, true));
 					res.on("aborted", () => finish(undefined, true));
 					if (done) {
@@ -153,7 +158,7 @@ async function send(
 						finish();
 						return;
 					}
-					res.on("data", (chunk: Buffer) => {
+					res.on("data", (chunk: Uint8Array) => {
 						if (done) return;
 						size += chunk.length;
 						if (size > responseLimit) {
@@ -165,7 +170,7 @@ async function send(
 					res.on("end", () => {
 						if (done) return;
 						try {
-							if (!res?.complete) {
+							if (!res.complete) {
 								finish(undefined, true);
 								return;
 							}
@@ -193,10 +198,11 @@ async function send(
 						}
 					});
 					res.on("close", () => {
-						if (!res?.complete) finish(undefined, true);
+						if (!res.complete) finish(undefined, true);
 					});
 				}
 			);
+			activeRequest = req;
 			req.on("error", (error: Error & { code?: string }) =>
 				finish(
 					undefined,
@@ -204,7 +210,7 @@ async function send(
 				)
 			);
 			req.on("close", () => {
-				if (!res) finish();
+				if (!activeResponse) finish();
 			});
 			req.on("socket", (socket) => {
 				socket.once("secureConnect", () => {
@@ -222,7 +228,7 @@ async function send(
 						verified = true;
 						if (!sent) {
 							sent = true;
-							req?.end(body);
+							req.end(body);
 						}
 					} catch {
 						finish();
