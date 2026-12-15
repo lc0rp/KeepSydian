@@ -1,4 +1,5 @@
-import { TFile } from "obsidian";
+import { TFile, type Vault } from "obsidian";
+import { t } from "../../lang/ui";
 import type KeepSidianPlugin from "@app/main";
 import type { SyncPlanEntry } from "@types";
 import type { SyncCallbacks } from "./sync";
@@ -109,6 +110,16 @@ export async function buildDeletionPlan(plugin: KeepSidianPlugin): Promise<Prepa
 	return prepared;
 }
 
+function requireRecoverableTrash(vault: Vault & { getConfig?: (key: string) => unknown }): void {
+	let preference: unknown;
+	try {
+		preference = vault.getConfig?.("trashOption");
+	} catch {
+		throw new Error(t("deletion.trashRequired"));
+	}
+	if (preference !== "system" && preference !== "local") throw new Error(t("deletion.trashRequired"));
+}
+
 /** Revalidate all selected deletions before any are applied, then check locally again per file. */
 export async function executeReviewedDeletions(
 	plugin: KeepSidianPlugin,
@@ -152,8 +163,10 @@ export async function executeReviewedDeletions(
 			checkContext();
 			// Obsidian 1.6.5 may lack the preference-aware API. Never retry via Vault.
 			if (typeof plugin.app.fileManager?.trashFile !== "function") {
-				throw new Error("Obsidian’s trash command is unavailable. Update Obsidian or uncheck local deletions.");
+				throw new Error(t("deletion.trashUnavailable"));
 			}
+			// trashFile permanently deletes for "none". Check after all awaits for each note.
+			requireRecoverableTrash(plugin.app.vault);
 			await plugin.app.fileManager.trashFile(file);
 			deleted += 1;
 			callbacks?.onEntrySettled?.(candidate.entryId, true);

@@ -54,7 +54,9 @@ export const uiDe = {
 	"deletion.preservedDetail":
 		"Dieser erfasste Eintrag fehlt im festgelegten Synchronisierungsordner. Prüfe seine Entfernung im Upload-Plan; dieser Download erstellt ihn nicht erneut.",
 	"deletion.detail":
-		"In Google Keep gelöscht. Je nach deinen Obsidian-Einstellungen kann die Löschung endgültig sein. Entferne das Häkchen, um diese synchronisierte Notiz zu behalten. Anhänge bleiben erhalten.",
+		"In Google Keep gelöscht. Nur der Systempapierkorb oder der Papierkorb des Vaults ist zulässig. Endgültiges Löschen ist gesperrt. Entferne das Häkchen, um diese synchronisierte Notiz zu behalten. Anhänge bleiben erhalten.",
+	"deletion.trashUnavailable": "Der Papierkorbbefehl von Obsidian ist nicht verfügbar. Aktualisiere Obsidian oder entferne die Häkchen für lokale Löschungen.",
+	"deletion.trashRequired": "Wähle in Obsidian den Systempapierkorb oder den Papierkorb des Vaults aus oder entferne die Häkchen für lokale Löschungen.",
 	"helper.downloading": "Assistent wird heruntergeladen…",
 	"helper.verifying": "Download wird geprüft…",
 	"helper.installing": "Assistent wird installiert…",
@@ -129,7 +131,7 @@ export const uiDe = {
 	"scope.endHelp":
 		"Verwende {{format}}. Notizen mit Änderungen vor diesem Zeitpunkt werden berücksichtigt. Leer lassen, um den Startzeitpunkt der Synchronisierung zu verwenden.",
 	"deletion.download":
-		"Zum Löschen aus Obsidian ausgewählt: {{selected}}. Je nach deinen Obsidian-Einstellungen kann die Löschung endgültig sein. Entferne das Häkchen, um die lokale Notiz zu behalten. Anhänge bleiben erhalten.",
+		"Zum Löschen aus Obsidian ausgewählt: {{selected}}. Nur der Systempapierkorb oder der Papierkorb des Vaults ist zulässig. Endgültiges Löschen ist gesperrt. Entferne das Häkchen, um die lokale Notiz zu behalten. Anhänge bleiben erhalten.",
 	"deletion.upload":
 		"Ausgewählte Ordnerentfernungen: {{selected}} / {{total}}. „Nicht mehr im Synchronisierungsordner“ umfasst lokal gelöschte und aus dem festgelegten Ordner verschobene Notizen. Ausgewählte Notizen werden in den Google Keep-Papierkorb verschoben, niemals endgültig gelöscht. Verschobene lokale Dateien bleiben unverändert. {{selection}} Nicht ausgewählte Entfernungen werden in diesem Durchlauf nicht erneut heruntergeladen.",
 	"deletion.selection": "Entferne das Häkchen, um die Google Keep-Notiz unverändert zu lassen.",

@@ -27,11 +27,14 @@ it("uses cancel guidance instead of offering a locked checkbox to non-supporters
 	expect(deletionReviewSummary(plan)).toContain("cancel this plan");
 });
 
-it("warns that local deletion follows Obsidian settings and can be permanent", () => {
+it("explains that local deletion requires recoverable trash and preserves attachments", () => {
 	const plan = uploadPlan();
 	plan.stage = "import";
-	expect(deletionReviewSummary(plan)).toContain("Selected for deletion from Obsidian: 2. Depending on your Obsidian settings, deletion may be permanent");
-	expect(deletionReviewSummary(plan)).toContain("Attachments are retained");
+	const summary = deletionReviewSummary(plan);
+	expect(summary).toContain("Selected for deletion from Obsidian: 2");
+	expect(summary).toContain("Only system trash or vault trash is allowed. Permanent deletion is blocked.");
+	expect(summary).toContain("Uncheck any deletion to keep the local note");
+	expect(summary).toContain("Attachments are retained");
 });
 
 it("does not silently reselect an unchecked removal during upload review refresh", () => {

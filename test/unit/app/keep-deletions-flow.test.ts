@@ -30,6 +30,7 @@ function setup() {
 	const trashFile = jest.fn(async (_file: TFile) => undefined);
 	Object.assign(mock.app, { fileManager: { trashFile } });
 	Object.assign(mock.app.vault, {
+		getConfig: jest.fn(() => "system"),
 		getAbstractFileByPath: jest.fn((path: string) =>
 			path === "Keep" ? { path, children: [file] } : path === file.path ? file : null),
 		read: jest.fn(async () => `---\nGoogleKeepUrl: "${url}"\nKeepSidianLastSyncedDate: "${checkpoint}"\n---\nOriginal`),
@@ -86,13 +87,14 @@ it("executes a reviewed deletion with the right ID, without importing its stale 
 	expect(importSelected).toHaveBeenCalledWith(plugin, [notes[0]], expect.any(Object), undefined, ["import:0"]);
 });
 
-it.each(["remote revalidation", "Obsidian trash"])("retains the checkpoint and skips imports when %s fails", async (failure) => {
+it.each(["remote revalidation", "Obsidian trash", "permanent preference"])("retains the checkpoint and skips imports when %s fails", async (failure) => {
 	const { plugin, trashFile, importSelected, fetchDeleted } = setup();
 	const prepared = (await buildManualSyncPlan(plugin, "import"))!;
 	if (failure === "remote revalidation") fetchDeleted.mockResolvedValue(new Set());
+	else if (failure === "permanent preference") Object.assign(plugin.app.vault, { getConfig: () => "none" });
 	else trashFile.mockRejectedValue(new Error("read-only"));
 	await expect(runPreparedSyncPlan(plugin, prepared, String, jest.fn())).resolves.toEqual({ failed: true });
-	expect(trashFile).toHaveBeenCalledTimes(failure === "remote revalidation" ? 0 : 1);
+	expect(trashFile).toHaveBeenCalledTimes(failure === "Obsidian trash" ? 1 : 0);
 	expect(importSelected).not.toHaveBeenCalled();
 	expect(plugin.settings.keepSidianLastSuccessfulSyncDate).toBe(checkpoint);
 });
