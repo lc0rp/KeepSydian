@@ -558,7 +558,7 @@ describe("SubscriptionSettingsTab", () => {
 			await subscriptionTab.display();
 
 			expect(containerEl.textContent).toContain("✅ Active supporter (Plan: premium)");
-			expect(containerEl.textContent).toContain("Open billing portal");
+			expect(containerEl.textContent).toContain("🌎 Open billing portal");
 			expect(containerEl.textContent).toContain("Usage");
 			expect(containerEl.textContent).toContain("100 / 1,000 notes synced");
 			expect(containerEl.textContent).toContain("Auto-tags");

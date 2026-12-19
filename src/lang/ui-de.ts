@@ -260,7 +260,7 @@ export const uiDe = {
 	"supporter.iSupport": "Ich unterstütze das Projekt",
 	"supporter.thanks": "Danke für deine Unterstützung! Die exklusiven Einstellungen findest du unten.",
 	"supporter.check": "Unterstützerstatus prüfen",
-	"supporter.billing": "Abrechnungsportal öffnen",
+	"supporter.billing": "🌎 Abrechnungsportal öffnen",
 	"supporter.usageLabel": "Nutzung",
 	"supporter.useKey": "Unterstützerschlüssel verwenden",
 	"supporter.keySaved": "Ein Unterstützerschlüssel ist sicher auf diesem Gerät gespeichert.",

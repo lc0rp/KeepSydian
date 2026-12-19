@@ -248,7 +248,7 @@ export const uiEn = {
 	"supporter.iSupport": "I am a supporter",
 	"supporter.thanks": "Thank you for your support! Access supporter-exclusive settings below.",
 	"supporter.check": "Check supporter status",
-	"supporter.billing": "Open billing portal",
+	"supporter.billing": "🌎 Open billing portal",
 	"supporter.usageLabel": "Usage",
 	"supporter.useKey": "Use a supporter key",
 	"supporter.keySaved": "A supporter key is saved securely on this device.",

@@ -262,7 +262,7 @@ export const uiRu = {
 	"supporter.iSupport": "Я спонсор",
 	"supporter.thanks": "Спасибо за поддержку! Настройки для спонсоров доступны ниже.",
 	"supporter.check": "Проверить статус спонсора",
-	"supporter.billing": "Открыть платёжный портал",
+	"supporter.billing": "🌎 Открыть платёжный портал",
 	"supporter.usageLabel": "Использование",
 	"supporter.useKey": "Использовать ключ спонсора",
 	"supporter.keySaved": "Ключ спонсора безопасно сохранён на этом устройстве.",

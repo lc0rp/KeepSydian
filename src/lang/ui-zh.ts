@@ -221,7 +221,7 @@ export const uiZh = {
 	"supporter.iSupport": "我是支持者",
 	"supporter.thanks": "感谢您的支持！支持者专属设置如下。",
 	"supporter.check": "检查支持者状态",
-	"supporter.billing": "打开账单页面",
+	"supporter.billing": "🌎 打开账单页面",
 	"supporter.usageLabel": "用量",
 	"supporter.useKey": "使用支持者密钥",
 	"supporter.keySaved": "此设备已安全保存一个支持者密钥。",
