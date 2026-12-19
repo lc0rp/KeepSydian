@@ -35,11 +35,11 @@ describe("UI language preferences", () => {
 				},
 			]) {
 				Object.defineProperty(obsidian, "getLanguage", { configurable: true, value });
-				cleanup = bindUiLanguage(() => ({ language: "system", useDraftTranslations: true }));
+				cleanup = bindUiLanguage(() => ({ language: "system" }));
 				expect(getAppLanguage()).toBe("en");
 				expect(getUiTranslator().locale).toBe("en");
 				cleanup();
-				cleanup = bindUiLanguage(() => ({ language: "de", useDraftTranslations: true }));
+				cleanup = bindUiLanguage(() => ({ language: "de" }));
 				expect(getUiTranslator().locale).toBe("de");
 				cleanup();
 			}
@@ -48,13 +48,12 @@ describe("UI language preferences", () => {
 			else delete (obsidian as { getLanguage?: () => string }).getLanguage;
 		}
 	});
-	it("follows Obsidian, requires draft consent, and falls back for unsupported scripts", () => {
+	it("follows Obsidian, and falls back for unsupported scripts", () => {
 		let appLanguage = "ru";
 		Object.defineProperty(obsidian, "getLanguage", { configurable: true, value: () => appLanguage });
 		const settings = { language: "system" as const, useDraftTranslations: false };
 		cleanup = bindUiLanguage(() => settings);
-		expect(getUiTranslator().locale).toBe("en");
-		settings.useDraftTranslations = true;
+		expect(getUiTranslator().locale).toBe("ru");
 		expect(t("common.cancel")).toBe("Отмена");
 		appLanguage = "zh-Hant";
 		expect(getUiTranslator().locale).toBe("en");
@@ -62,7 +61,7 @@ describe("UI language preferences", () => {
 		expect(getUiTranslator().locale).toBe("de");
 	});
 	it("refreshes listeners once per effective locale and cleans them up", () => {
-		const settings = { language: "en" as "en" | "de", useDraftTranslations: true };
+		const settings = { language: "en" as "en" | "de" };
 		cleanup = bindUiLanguage(() => settings);
 		refreshUiLanguage();
 		const changed = jest.fn(),
@@ -76,10 +75,10 @@ describe("UI language preferences", () => {
 		refreshUiLanguage();
 		expect(changed).toHaveBeenCalledTimes(1);
 	});
-	it("normalizes persisted unknown values without opting into drafts", () => {
+	it("normalizes persisted unknown values and discards the obsolete draft toggle", () => {
 		const settings = resolveLoadedSettings({ language: "unknown", useDraftTranslations: "true" } as never);
 		expect(settings.language).toBe("system");
-		expect(settings.useDraftTranslations).toBe(false);
+		expect(settings).not.toHaveProperty("useDraftTranslations");
 	});
 	it("keeps destructive action data stable while translating its explanation", () => {
 		const plan = createPreparedSyncPlanFixture("push", "upload", [
@@ -90,7 +89,7 @@ describe("UI language preferences", () => {
 			}),
 		]).plan;
 		const before = JSON.stringify(plan);
-		cleanup = bindUiLanguage(() => ({ language: "de", useDraftTranslations: true }));
+		cleanup = bindUiLanguage(() => ({ language: "de" }));
 		expect(deletionReviewSummary(plan)).toContain("Google Keep-Papierkorb");
 		expect(deletionReviewSummary(plan)).toContain("niemals endgültig");
 		expect(JSON.stringify(plan)).toBe(before);
@@ -119,7 +118,7 @@ describe("UI language preferences", () => {
 			},
 		});
 		const before = JSON.stringify(entry);
-		cleanup = bindUiLanguage(() => ({ language: "de", useDraftTranslations: true }));
+		cleanup = bindUiLanguage(() => ({ language: "de" }));
 		expect(planEntryDetail(entry)).toContain("2 aktualisierte Anhänge");
 		expect(planEntryDetail(entry)).toContain("1 referenzierter Anhang fehlt");
 		expect(planEntryDetail(entry)).toContain("Beide Originale bleiben unverändert");

@@ -1457,9 +1457,17 @@ If your plugin does not need CSS, delete this file.
 		overflow-wrap: anywhere;
 	}
 }
-.keepsidian-draft-translations [role="switch"]:focus-visible {
-	outline: 2px solid var(--interactive-accent);
-	outline-offset: 2px;
+.keepsidian-localized-settings .keepsidian-link-setting button {
+	min-height: var(--input-height);
+}
+.keepsidian-localized-settings .keepsidian-link-setting .setting-item-control {
+	justify-content: flex-start;
+	margin-inline-start: 0;
+}
+.keepsidian-localized-settings .keepsidian-link-button {
+	text-align: start;
+	line-height: 1.35;
+	padding-block: var(--size-2-1, 2px);
 }
 .keepsidian-localized-settings .setting-item-info,
 .keepsidian-sync-plan-row-body {
@@ -1491,6 +1499,7 @@ If your plugin does not need CSS, delete this file.
 .keepsidian-localized-settings select[data-keepsidian-role="language"] {
 	inline-size: 100%;
 }
+.keepsidian-localized-settings .setting-item.keepsidian-link-setting,
 .keepsidian-localized-settings .setting-item.keepsidian-token-setting {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
@@ -1525,7 +1534,7 @@ If your plugin does not need CSS, delete this file.
 	overflow-wrap: anywhere;
 }
 @media (max-width: 520px) {
-	body:not(.is-mobile) .keepsidian-settings-tab {
+	body:not(.is-mobile) .vertical-tabs-container .vertical-tab-content.keepsidian-settings-tab {
 		padding-inline: 8px;
 	}
 	.keepsidian-localized-settings .setting-item {
@@ -1537,6 +1546,11 @@ If your plugin does not need CSS, delete this file.
 	}
 }
 @container (max-width: 520px) {
+	/* Obsidian measures the selected option in a hidden copy of the dropdown. */
+	.keepsidian-localized-settings .setting-item-control .dropdown.is-measuring {
+		inset-inline: auto 0;
+	}
+
 	.keepsidian-localized-settings .setting-item {
 		flex-wrap: wrap;
 	}

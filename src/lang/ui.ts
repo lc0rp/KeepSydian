@@ -5,12 +5,11 @@ import type { MessageKey, MessageParameters } from "./types";
 export type LanguagePreference = "system" | "en" | "zh" | "ru" | "de";
 export interface UiLanguageSettings {
 	language?: LanguagePreference;
-	useDraftTranslations?: boolean;
 }
 
 // One plugin instance per Obsidian vault/window. This changes presentation only.
 let readSettings: () => UiLanguageSettings = () => ({});
-let cachedKey = "";
+let cachedKey: string | undefined;
 let cachedTranslator = createTranslator();
 const listeners = new Set<() => void>();
 let notifiedLocale = "en";
@@ -29,11 +28,11 @@ export function refreshUiLanguage(): void {
 
 export function bindUiLanguage(settings: () => UiLanguageSettings): () => void {
 	readSettings = settings;
-	cachedKey = "";
+	cachedKey = undefined;
 	return () => {
 		if (readSettings === settings) {
 			readSettings = () => ({});
-			cachedKey = "";
+			cachedKey = undefined;
 		}
 	};
 }
@@ -54,11 +53,9 @@ export function getUiTranslator() {
 	const settings = readSettings();
 	const preference = normalizeLanguagePreference(settings.language);
 	const language = preference === "system" ? getAppLanguage() : preference;
-	const includeDrafts = settings.useDraftTranslations === true;
-	const key = `${language}:${includeDrafts}`;
-	if (key !== cachedKey) {
-		cachedTranslator = createTranslator(language, { includeDrafts });
-		cachedKey = key;
+	if (language !== cachedKey) {
+		cachedTranslator = createTranslator(language, { includeDrafts: true });
+		cachedKey = language;
 	}
 	return cachedTranslator;
 }

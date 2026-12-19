@@ -42,7 +42,7 @@ type KeepSidianSettingsTabInternals = {
 	isValidEmail(email: string): boolean;
 	handleTokenPaste(event: ClipboardEvent): Promise<void>;
 	handleTokenHelperLaunch(): Promise<void>;
-	renderSettings(focusRole?: "language" | "draft-translations"): Promise<void>;
+	renderSettings(focusRole?: "language"): Promise<void>;
 };
 
 jest.mock("../../../../src/ui/modals/NoteImportOptionsModal", () => ({
@@ -266,11 +266,14 @@ describe("KeepSidianSettingsTab", () => {
 		expect(spyAddSaveLocationSetting).toHaveBeenCalled();
 		expect(spyAddSubscriptionSettings).toHaveBeenCalled();
 		expect(spyAddSupportSection).toHaveBeenCalledTimes(2);
+		const rows = settingsTab.containerEl.querySelectorAll(".keepsidian-localized-settings > *");
+		expect(rows[0].classList.contains("keepsidian-support-row")).toBe(true);
+		expect(rows[rows.length - 1].classList.contains("keepsidian-support-row")).toBe(true);
 		const settingNames = Array.from(settingsTab.containerEl.querySelectorAll(".setting-item-name")).map(
 			(element) => element.firstChild?.textContent ?? element.textContent
 		);
-		expect(settingNames.slice(0, 10)).toEqual([
- "Language", "Interface language", "Use draft translations",
+		expect(settingNames.slice(0, 9)).toEqual([
+			"Language", "Interface language",
 			"Retrieve sync token",
 			"Email",
 			"Sync token",
@@ -335,7 +338,6 @@ describe("KeepSidianSettingsTab", () => {
 
 		const unbind = bindUiLanguage(() => plugin.settings);
 		try {
-			plugin.settings.useDraftTranslations = true;
 			plugin.saveSettings = jest.fn().mockResolvedValue(undefined);
 			jest.mocked(requireApiVersion).mockImplementation((version) => version === "1.13.0");
 			const language = settingsTab.containerEl.querySelector<HTMLSelectElement>('[data-keepsidian-role="language"]')!;

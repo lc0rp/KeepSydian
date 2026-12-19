@@ -80,7 +80,6 @@ describe("Multilingual responsive and accessibility acceptance (synthetic servic
 			await browser.executeObsidian(async ({ app }, value) => {
 				const p = app.plugins.getPlugin("keepsidian") as any;
 				p.settings.language = value;
-				p.settings.useDraftTranslations = true;
 				await p.saveSettings();
 				app.setting.open();
 				app.setting.openTabById("keepsidian");
@@ -90,19 +89,8 @@ describe("Multilingual responsive and accessibility acceptance (synthetic servic
 			await settleAnimations();
 			expect(await browser.$(language).getComputedLabel()).toBe(tr.t("language.name"));
 			expect(await browser.$(language).getComputedRole()).toBe("combobox");
-			expect(await browser.$(drafts).getComputedLabel()).toBe(tr.t("language.drafts"));
-			expect(await browser.$(drafts).getComputedRole()).toBe("switch");
+			expect(await browser.$(drafts).isExisting()).toBe(false);
 			await browser.execute((selector) => (document.querySelector(selector) as HTMLElement).focus(), language);
-			await browser.keys("Tab");
-			expect(await browser.$(drafts).isFocused()).toBe(true);
-			await browser.keys("Space");
-			await browser.waitUntil(async () => (await browser.$(drafts).getAttribute("aria-checked")) === "false");
-			expect(await browser.$(drafts).isFocused()).toBe(true);
-			expect(await browser.$(language).getComputedLabel()).toBe(createTranslator("en").t("language.name"));
-			await browser.keys("Space");
-			await browser.waitUntil(async () => (await browser.$(drafts).getAttribute("aria-checked")) === "true");
-			expect(await browser.$(drafts).isFocused()).toBe(true);
-			await browser.keys(["Shift", "Tab"]);
 			expect(await browser.$(language).isFocused()).toBe(true);
 			// Emulation reports existing desktop helper imports. Preserve diagnostics, then
 			// wait for transient notices to expire so screenshots show the actual settings.

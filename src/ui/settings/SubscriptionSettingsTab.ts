@@ -324,6 +324,7 @@ export class SubscriptionSettingsTab {
 			);
 
 		const subscribeUrl = `${KEEPSIDIAN_SERVER_URL}/subscribe`;
+		subscribeSetting.setClass("keepsidian-link-setting");
 		const subscribeLink = subscribeSetting.controlEl.createEl("a", {
 			text: t("supporter.support"),
 			attr: {
@@ -364,6 +365,8 @@ export class SubscriptionSettingsTab {
 						await this.display(true);
 					})
 			);
+
+		supporterSetting.setClass("keepsidian-link-setting");
 
 		const manageLink = supporterSetting.controlEl.createEl("a", {
 			text: t("supporter.billing"),

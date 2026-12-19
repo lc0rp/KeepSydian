@@ -144,6 +144,8 @@ export async function addAutoSyncSettings(plugin: KeepSidianPlugin, containerEl:
 			t("settings.backup.description")
 		);
 
+	backupGuideSetting.setClass("keepsidian-link-setting");
+
 	const backupGuideLink = backupGuideSetting.controlEl.createEl("a", {
 		text: t("settings.backupGuide"),
 		attr: {

@@ -172,6 +172,7 @@ export function addSaveLocationSetting(plugin: KeepSidianPlugin, containerEl: HT
 
 export function addGithubInstructionsLink(setting: Setting): void {
 	const githubInstructionsUrl = "https://github.com/djsudduth/keep-it-markdown";
+	setting.setClass("keepsidian-link-setting");
 	const githubInstructionsLink = setting.controlEl.createEl("a", {
 		text: t("settings.kim"),
 		attr: {
