@@ -139,11 +139,8 @@ export const uiEn = {
 	"language.heading": "Language",
 	"language.name": "Interface language",
 	"language.description":
-		"Choose the language for KeepSidian. This does not translate your notes. Reopen dialogs after changing the language.",
+		"Choose the language for KeepSidian. This does not translate your notes. Reopen dialogs after changing the language. Wrong translation? Please provide feedback!",
 	"language.system": "Follow Obsidian",
-	"language.drafts": "Use draft translations",
-	"language.draftDescription":
-		"Chinese, Russian and German translations are drafts. They have not been approved by native speakers. Turn this off to use English.",
 	"colors.title": "Choose note colors",
 	"colors.description": "Pick the Google Keep colors you want to download.",
 	"common.selectAll": "Select all",

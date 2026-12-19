@@ -93,7 +93,7 @@ export class KeepSidianSettingsTab extends PluginSettingTab {
 	private async renderSettings(
 		// The pinned Obsidian 1.12 types predate SettingTab.update().
 		this: KeepSidianSettingsTab & { update?: () => void },
-		focusRole?: "language" | "draft-translations"
+		focusRole?: "language"
 	): Promise<void> {
 		const focusedRole =
 			focusRole ??
@@ -116,7 +116,7 @@ export class KeepSidianSettingsTab extends PluginSettingTab {
 				}
 			}
 		}
-		if (focusedRole === "language" || focusedRole === "draft-translations") {
+		if (focusedRole === "language") {
 			this.containerEl.querySelector<HTMLElement>(`[data-keepsidian-role="${focusedRole}"]`)?.focus();
 		}
 	}
@@ -136,10 +136,10 @@ export class KeepSidianSettingsTab extends PluginSettingTab {
 		return [
 			{
 				name: "language.name",
-				aliases: ["language.heading", "language.drafts"],
+				aliases: ["language.heading"],
 				render: (el) => {
-					this.addLanguageSettings(el);
 					this.addSupportSection(el);
+					this.addLanguageSettings(el);
 				},
 			},
 			{
@@ -225,8 +225,10 @@ export class KeepSidianSettingsTab extends PluginSettingTab {
 			.addDropdown((dropdown) => {
 				dropdown.selectEl.setAttribute("data-keepsidian-role", "language");
 				dropdown.selectEl.setAttribute("aria-label", t("language.name"));
+				languageSetting.descEl.id = "keepsidian-language-description";
+				dropdown.selectEl.setAttribute("aria-describedby", languageSetting.descEl.id);
 				dropdown.selectEl.closest(".setting-item")?.addEventListener("focus", () => dropdown.selectEl.focus());
-				dropdown.addOptions({ system: t("language.system"), en: "English", zh: "简体中文 (草稿)", ru: "Русский (черновик)", de: "Deutsch (Entwurf)" })
+				dropdown.addOptions({ system: t("language.system"), en: "English", zh: "简体中文 - beta", ru: "Русский - beta", de: "Deutsch - beta" })
 					.setValue(this.plugin.settings.language ?? "system")
 					.onChange(async (value) => {
 						this.plugin.settings.language = normalizeLanguagePreference(value);
@@ -235,50 +237,6 @@ export class KeepSidianSettingsTab extends PluginSettingTab {
 						await this.renderSettings("language");
 					});
 			});
-		new Setting(containerEl)
-			.setName(t("language.drafts"))
-			.setDesc(t("language.draftDescription"))
-			.setClass("keepsidian-draft-translations")
-			.addToggle((toggle) => {
-				toggle.setValue(this.plugin.settings.useDraftTranslations === true).onChange(async (value) => {
-					this.plugin.settings.useDraftTranslations = value;
-					await this.plugin.saveSettings();
-					refreshUiLanguage();
-					await this.renderSettings("draft-translations");
-				});
-			});
-		const draftControl = containerEl.querySelector<HTMLElement>(".keepsidian-draft-translations .checkbox-container, .keepsidian-draft-translations input");
-		draftControl?.setAttribute("data-keepsidian-role", "draft-translations");
-		draftControl?.setAttribute("aria-label", t("language.drafts"));
-		if (draftControl && draftControl.tagName !== "INPUT") {
-			draftControl.setAttribute("role", "switch");
-			draftControl.setAttribute("aria-checked", String(this.plugin.settings.useDraftTranslations === true));
-			const input = draftControl.querySelector("input");
-			input?.setAttribute("aria-hidden", "true");
-			input?.setAttribute("tabindex", "-1");
-			input?.addEventListener("focus", () => draftControl.focus());
-			draftControl.closest(".setting-item")?.addEventListener("focus", () => draftControl.focus());
-			draftControl.addEventListener("keydown", (event) => {
-				if (event.key === "Tab" && event.shiftKey) {
-					event.preventDefault();
-					event.stopImmediatePropagation();
-					containerEl.querySelector<HTMLSelectElement>('[data-keepsidian-role="language"]')?.focus();
-					return;
-				}
-				if (event.key !== " " && event.key !== "Enter") return;
-				event.preventDefault();
-				event.stopImmediatePropagation();
-				if (!event.repeat) draftControl.click();
-			}, true);
-		}
-		for (const role of ["language", "draft-translations"]) {
-			const control = containerEl.querySelector<HTMLElement>(`[data-keepsidian-role="${role}"]`);
-			const description = control?.closest(".setting-item")?.querySelector(".setting-item-description");
-			if (description) {
-				description.id = `keepsidian-${role}-description`;
-				control?.setAttribute("aria-describedby", description.id);
-			}
-		}
 	}
 
 	private addSupportSection(containerEl: HTMLElement): void {

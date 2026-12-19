@@ -84,15 +84,15 @@ describe("SyncProgressModal", () => {
 		modal.close();
 	});
 
-	it("retranslates an existing error when drafts are disabled without retrying", async () => {
-		const settings = { language: "ru" as const, useDraftTranslations: true };
+	it("retranslates an existing error when English is selected without retrying", async () => {
+		const settings = { language: "ru" as "ru" | "en" };
 		const unbind = bindUiLanguage(() => settings);
 		const modal = new SyncProgressModal(app, modalOptions);
 		try {
 			modalOptions.buildSyncPlan.mockRejectedValue(new Error("Synthetic network error"));
 			modal.onOpen(); await flushUI(); getTopStartButton(modal).click(); await flushUI();
 			expect(modal.contentEl.querySelector(".keepsidian-modal-alert")?.textContent).toContain("Не удалось");
-			settings.useDraftTranslations = false; modal.refreshLanguage(); await flushUI();
+			settings.language = "en"; modal.refreshLanguage(); await flushUI();
 			expect(modal.contentEl.querySelector(".keepsidian-modal-alert")?.textContent).toContain("Could not connect");
 			expect(modal.contentEl.querySelector(".keepsidian-modal-alert")?.textContent).not.toContain("Не удалось");
 			expect(modalOptions.buildSyncPlan).toHaveBeenCalledTimes(1);

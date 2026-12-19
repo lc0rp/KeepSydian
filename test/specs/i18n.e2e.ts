@@ -29,16 +29,17 @@ describe("Multilingual UI in an isolated Obsidian vault", () => {
 		mkdirSync(resolve(".tmp/output/i18n"), { recursive: true });
 	});
 
-	it("requires explicit draft opt-in through the settings control", async () => {
+	it("applies beta languages directly from the selector", async () => {
 		await browser.executeObsidian(({ app }) => {
 			app.setting.open();
 			app.setting.openTabById("keepsidian");
 		});
 		await focusWindowContaining('[data-keepsidian-role="language"]');
 		await browser.$('[data-keepsidian-role="language"]').waitForExist();
+		const options = await browser.$$('[data-keepsidian-role="language"] option').map((option) => option.getText());
+		expect(options).toEqual(["Follow Obsidian", "English", "简体中文 - beta", "Русский - beta", "Deutsch - beta"]);
 		await browser.$('[data-keepsidian-role="language"]').selectByAttribute("value", "zh");
-		await expect(browser.$(".keepsidian-localized-settings")).toHaveText(expect.stringContaining("Interface language"));
-		await browser.$(".keepsidian-draft-translations .checkbox-container").click();
+		expect(await browser.$(".keepsidian-draft-translations").isExisting()).toBe(false);
 		await browser.waitUntil(async () =>
 			(await browser.$(".keepsidian-localized-settings").getText()).includes("界面语言")
 		);
@@ -71,7 +72,7 @@ describe("Multilingual UI in an isolated Obsidian vault", () => {
 				(await browser.$(".keepsidian-localized-settings").getText()).includes(tr.t("language.name"))
 			);
 			await expect(browser.$(".keepsidian-localized-settings")).toHaveText(
-				expect.stringContaining(tr.t("language.draftDescription"))
+				expect.stringContaining(tr.t("language.description"))
 			);
 			const saved = await browser.executeObsidian(async ({ app }) => {
 				const p = app.plugins.getPlugin("keepsidian") as any;
@@ -133,7 +134,7 @@ describe("Multilingual UI in an isolated Obsidian vault", () => {
 			await browser.saveScreenshot(resolve(`.tmp/output/i18n/${locale}-error.png`));
 			if (locale === "ru") {
 				await browser.executeObsidian(({ app }) => {
-					(app.plugins.getPlugin("keepsidian") as any).settings.useDraftTranslations = false;
+					(app.plugins.getPlugin("keepsidian") as any).settings.language = "en";
 				});
 				await browser.waitUntil(async () =>
 					(await browser.$(".keepsidian-modal-alert").getText()).includes(
@@ -141,7 +142,7 @@ describe("Multilingual UI in an isolated Obsidian vault", () => {
 					)
 				);
 				await browser.executeObsidian(({ app }) => {
-					(app.plugins.getPlugin("keepsidian") as any).settings.useDraftTranslations = true;
+					(app.plugins.getPlugin("keepsidian") as any).settings.language = "ru";
 				});
 				await browser.waitUntil(async () =>
 					(await browser.$(".keepsidian-modal-alert").getText()).includes(tr.t("sync.error.connection"))
@@ -173,7 +174,7 @@ describe("Multilingual UI in an isolated Obsidian vault", () => {
 		});
 	}
 
-	it("reloads the saved choice and returns to English when drafts are disabled", async () => {
+	it("reloads the saved choice and returns to English when selected", async () => {
 		await browser.executeObsidian(async ({ app }) => {
 			await app.plugins.disablePlugin("keepsidian");
 			await app.plugins.enablePlugin("keepsidian");
@@ -184,7 +185,7 @@ describe("Multilingual UI in an isolated Obsidian vault", () => {
 		await browser.$('[data-keepsidian-role="language"]').waitForExist();
 		// Mobile getValue reads the attribute. A select holds its current choice in the DOM property.
 		expect(await browser.$('[data-keepsidian-role="language"]').getProperty("value")).toBe("de");
-		await browser.$(".keepsidian-draft-translations .checkbox-container").click();
+		await browser.$('[data-keepsidian-role="language"]').selectByAttribute("value", "en");
 		await browser.waitUntil(async () =>
 			(await browser.$(".keepsidian-localized-settings").getText()).includes("Interface language")
 		);

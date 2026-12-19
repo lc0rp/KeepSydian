@@ -145,11 +145,8 @@ export const uiDe = {
 	"language.heading": "Sprache",
 	"language.name": "Sprache der Oberfläche",
 	"language.description":
-		"Wähle die Sprache für KeepSidian. Deine Notizen werden nicht übersetzt. Öffne Dialoge nach einem Sprachwechsel erneut.",
+		"Wähle die Sprache für KeepSidian. Deine Notizen werden nicht übersetzt. Öffne Dialoge nach einem Sprachwechsel erneut. Übersetzung falsch? Bitte gib uns Feedback!",
 	"language.system": "Obsidian folgen",
-	"language.drafts": "Übersetzungsentwürfe verwenden",
-	"language.draftDescription":
-		"Die chinesischen, russischen und deutschen Übersetzungen sind Entwürfe und noch nicht von Muttersprachlern geprüft. Deaktiviere diese Option, um Englisch zu verwenden.",
 	"colors.title": "Notizfarben auswählen",
 	"colors.description": "Wähle die Farben der Google Keep-Notizen, die du herunterladen möchtest.",
 	"common.selectAll": "Alle auswählen",

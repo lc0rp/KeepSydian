@@ -97,6 +97,7 @@ export function addSyncTokenSetting(containerEl: HTMLElement, options: TokenSett
 		retrievalSetting.addButton((button) =>
 			button.setButtonText(t("settings.token.launchWizard")).onClick(() => void options.onHelperLaunch())
 		);
+		retrievalSetting.setClass("keepsidian-link-setting");
 		const sourceLink = retrievalSetting.controlEl.createEl("a", {
 			cls: ["keepsidian-link-button", "keepsidian-token-helper-source-button"],
 			attr: {
