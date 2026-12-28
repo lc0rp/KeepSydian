@@ -8,6 +8,7 @@ import { bindUiLanguage, refreshUiLanguage } from "../../../../src/lang/ui";
 import { SubscriptionService } from "services/subscription";
 import { DEFAULT_SETTINGS } from "../../../../src/types/keepsidian-plugin-settings";
 import { exchangeOauthToken } from "../../../../src/integrations/google/keepToken";
+import { LocalRegistrationError } from "../../../../src/integrations/google/accessV1Auth";
 import { getTokenHelperState, runTokenHelper } from "../../../../src/integrations/google/tokenHelper";
 import { TokenHelperInstallModal } from "../../../../src/ui/modals/TokenHelperInstallModal";
 
@@ -394,6 +395,16 @@ describe("KeepSidianSettingsTab", () => {
 
 		expect(event.preventDefault).toHaveBeenCalled();
 		expect(exchangeOauthToken).toHaveBeenCalledWith(settingsTab, plugin, "oauth2_4/token_value");
+	});
+
+	test("shows the failing registration step when a manual paste fails", async () => {
+		const error = new LocalRegistrationError("Google response");
+		(exchangeOauthToken as jest.Mock).mockRejectedValue(error);
+		await settingsTabInternals.handleTokenPaste({
+			preventDefault: jest.fn(),
+			clipboardData: { getData: () => "oauth2_4/test" },
+		} as unknown as ClipboardEvent);
+		expect(Notice).toHaveBeenCalledWith(error.message);
 	});
 
 	test("should let non-oauth2_4 pastes through normally", async () => {

@@ -224,6 +224,13 @@ export function persistSensitiveSettingsToSecretStorage(plugin: KeepSidianPlugin
 	void setSecret(plugin, plugin.settings.gdriveRefreshTokenSecretId, plugin.settings.gdriveRefreshToken?.trim() ?? "");
 }
 
+export function verifySyncTokenStorage(plugin: KeepSidianPlugin, expected: string): void {
+	// Without Secret Storage the token is persisted by saveData itself.
+	if (!getSecretStorage(plugin)) return;
+	const stored = readSecret(plugin, plugin.settings.syncTokenSecretId || SYNC_TOKEN_SECRET_ID);
+	if (!stored.success || stored.value !== expected) throw new Error("Sync token storage verification failed.");
+}
+
 export function buildPersistedSettings(plugin: KeepSidianPlugin): KeepSidianPluginSettings {
 	const persistedSettings = {
 		...plugin.settings,

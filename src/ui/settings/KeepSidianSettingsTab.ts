@@ -4,6 +4,7 @@ import type { MessageKey } from "../../lang/types";
 import KeepSidianPlugin from "main";
 import { PluginSettingTab, App, Notice, Platform, Setting, requireApiVersion } from "obsidian";
 import { exchangeOauthToken } from "../../integrations/google/keepToken";
+import { LocalRegistrationError } from "../../integrations/google/accessV1Auth";
 import { getTokenHelperState, isTokenHelperInstalled, runTokenHelper } from "@integrations/google/tokenHelper";
 import {
 	endRetrievalWizardSession,
@@ -266,9 +267,7 @@ export class KeepSidianSettingsTab extends PluginSettingTab {
 			onHelperLaunch: async () => {
 				await this.handleTokenHelperLaunch();
 			},
-			onExchangeOauthToken: async (token) => {
-				await exchangeOauthToken(this, this.plugin, token);
-			},
+			onExchangeOauthToken: (token) => this.exchangeManualToken(token),
 			addGithubInstructionsLink: (setting) => {
 				this.addGithubInstructionsLink(setting);
 			},
@@ -279,12 +278,20 @@ export class KeepSidianSettingsTab extends PluginSettingTab {
 		addGithubInstructionsLinkSection(setting);
 	}
 
+	private async exchangeManualToken(token: string): Promise<void> {
+		try {
+			await exchangeOauthToken(this, this.plugin, token);
+		} catch (error) {
+			// The legacy exchange already displays its own notice.
+			if (error instanceof LocalRegistrationError) new Notice(error.message);
+		}
+	}
+
 	private async handleTokenPaste(event: ClipboardEvent): Promise<void> {
 		const pastedText = event.clipboardData?.getData("text");
 		if (pastedText && pastedText.trim().startsWith("oauth2_4")) {
 			event.preventDefault();
-			await exchangeOauthToken(this, this.plugin, pastedText.trim());
-			this.display();
+			await this.exchangeManualToken(pastedText.trim());
 		}
 	}
 

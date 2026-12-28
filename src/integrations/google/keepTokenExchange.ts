@@ -1,12 +1,12 @@
 import type KeepSidianPlugin from "main";
 import { Notice } from "obsidian";
+import { verifySyncTokenStorage } from "@app/main-secret-storage";
 import type { KeepSidianSettingsTab } from "ui/settings/KeepSidianSettingsTab";
 import { KEEPSIDIAN_SERVER_URL } from "../../config";
 import { httpPostJson } from "../../services/http";
 import { logRetrievalWizardEvent } from "./retrievalSessionLogger";
-import { ACCESS_V1_ENABLED, exchangeBrowserLocally } from "./accessV1Auth";
+import { ACCESS_V1_ENABLED, exchangeBrowserLocally, LocalRegistrationError } from "./accessV1Auth";
 import { requireAccessCapability } from "./accessV1Backend";
-import { requireAccessTransport } from "./accessV1Transport";
 
 function logErrorIfNotTest(...args: unknown[]) {
 	try {
@@ -67,19 +67,30 @@ export async function exchangeOauthToken(
 	oauthToken: string
 ) {
 	if (ACCESS_V1_ENABLED) {
-		requireAccessTransport();
 		try {
 			await requireAccessCapability();
-			const master = await exchangeBrowserLocally(plugin.settings.email, oauthToken);
-			plugin.settings.token = master;
+		} catch {
+			throw new LocalRegistrationError("server capability check");
+		}
+		const email = plugin.settings.email;
+		const master = await exchangeBrowserLocally(email, oauthToken);
+		if (plugin.settings.email !== email) throw new LocalRegistrationError("account check");
+		const previous = plugin.settings.token;
+		plugin.settings.token = master;
+		try {
 			await plugin.saveSettings();
+			verifySyncTokenStorage(plugin, master);
+		} catch {
+			if (plugin.settings.token === master) plugin.settings.token = previous;
+			throw new LocalRegistrationError("saving settings");
+		}
+		try {
 			settingsTab.display();
 			new Notice("Token exchanged locally.");
-			return;
 		} catch {
-			// Never enter the legacy logger, /register, or its raw exception handling.
-			throw new Error("Local registration failed. No legacy server registration was attempted.");
+			throw new LocalRegistrationError("settings refresh");
 		}
+		return;
 	}
 	try {
 		const trimmedToken = oauthToken.trim();
