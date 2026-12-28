@@ -274,6 +274,7 @@ test("native registration/master exchange plus backend Fetch preserve credential
 	});
 	const saves = [];
 	const plugin = {
+		app: {},
 		settings: { email: "synthetic@example.invalid", token: "" },
 		async saveSettings() {
 			saves.push({ ...this.settings });

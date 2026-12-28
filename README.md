@@ -14,8 +14,8 @@ gets tedious for anything more than a once-off migration. This plugin makes cont
 
 ![Google Keep to Obsidian note](assets/keepsydian-hero.png)
 
-KeepSydian copies your Google Keep notes into Obsidian and keeps the two versions connected. For manual syncing, 
-KeepSydian provides a review center, so you can see and approve any changes before the plugin alters your vault. 
+KeepSydian copies your Google Keep notes into Obsidian and keeps the two versions connected. For manual syncing,
+KeepSydian provides a review center, so you can see and approve any changes before the plugin alters your vault.
 Or, you can set it and forget it, and let KeepSydian run in the background.
 
 [Install KeepSydian ↗](https://obsidian.md/plugins?id=keepsidian) |
@@ -83,12 +83,18 @@ After installation, enable KeepSydian under **Settings > Community plugins**, th
 
 ### 2. Retrieve your Google Keep token
 
-On desktop, choose **Retrieve token with helper**. KeepSydian asks before downloading the open-source token helper from
+On desktop, choose **Launch wizard**. KeepSydian asks before downloading the open-source token helper from
 GitHub Releases, then reuses the installed helper until an update is needed. If you prefer, you can follow the manual
 [Keep-It-Markdown ↗](https://github.com/djsudduth/keep-it-markdown) instructions and paste the token yourself.
 
 On mobile, the retrieval helper is not available. Retrieve a token on desktop and transfer it to your phone using a
-method you trust. You can also paste a short-lived `oauth2_4...` token and let the KeepSydian server exchange it.
+method you trust. You can also paste a fresh `oauth2_4...` token. The plugin exchanges it directly with Google.
+
+If local registration fails, check that the email in settings matches the Google account you select.
+Choose **Launch wizard** again for a fresh sign-in. If the helper is unavailable, use the manual
+instructions above. A server connectivity check alone cannot confirm that Google sign-in or local storage worked.
+When reporting a failure, share only the failing step and your OS, Obsidian and plugin versions.
+Keep tokens, email addresses, screenshots of settings and raw logs private.
 
 ### 3. Choose where your notes are saved
 
@@ -119,7 +125,8 @@ They open the same sync center flow, and will be removed in future versions.
 
 Your Google Keep token is stored on your device. When your Obsidian version supports Secret Storage, KeepSydian uses it.
 
-KeepSydian sends your email, token, and the note data needed for the requested sync to its server. The server uses
+KeepSydian sends your email, a short-lived access token, and the note data needed for the requested sync to its server.
+The server uses
 [Keep-It-Markdown ↗](https://github.com/djsudduth/keep-it-markdown) to connect to Google Keep, discards the credentials
 after the request, and does not log or store your credentials or notes.
 

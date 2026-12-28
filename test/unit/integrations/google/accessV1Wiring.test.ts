@@ -56,7 +56,7 @@ it("registers on Google locally with the existing ac2dm fields; stores only the 
 	jest
 		.mocked(transport.googleAuthRequest)
 		.mockResolvedValue(`Auth=unused\r\nToken=${MASTER}\r\nEmail=${EMAIL}\r\nRopText= \r\n`);
-	const plugin = { settings: { email: EMAIL, token: "" }, saveSettings: jest.fn() };
+	const plugin = { app: {}, settings: { email: EMAIL, token: "" }, saveSettings: jest.fn() };
 	const tab = { display: jest.fn() };
 	const { exchangeOauthToken } =
 		require("../../../../src/integrations/google/keepTokenExchange") as typeof import("../../../../src/integrations/google/keepTokenExchange");
@@ -317,6 +317,46 @@ it.each(["not-json", "null", "{}", '{"auth_protocol":"access-v1","enabled":"true
 	}
 );
 
+it("does not confirm registration if Secret Storage silently retains the old token", async () => {
+	const { exchangeOauthToken } = await import("../../../../src/integrations/google/keepTokenExchange");
+	const { persistSensitiveSettingsToSecretStorage } = await import("@app/main-secret-storage");
+	jest.mocked(transport.googleAuthRequest).mockResolvedValue(`Token=${MASTER}`);
+	const plugin = {
+		app: { secretStorage: { setSecret: jest.fn(), getSecret: () => "previous" } },
+		settings: { email: EMAIL, token: "previous" },
+		saveSettings: async () => persistSensitiveSettingsToSecretStorage(plugin),
+	} as unknown as KeepSidianPlugin;
+	const tab = { display: jest.fn() };
+	await expect(exchangeOauthToken(tab as unknown as KeepSidianSettingsTab, plugin, BROWSER)).rejects.toThrow(
+		"saving settings"
+	);
+	expect(plugin.settings.token).toBe("previous");
+	expect(tab.display).not.toHaveBeenCalled();
+});
+
+it.each([
+	["Google request", undefined],
+	["Google response", `Error=BadAuthentication\nToken=${MASTER}`],
+	["account check", `Token=${MASTER}\nEmail=other@example.invalid`],
+	["saving settings", `Token=${MASTER}`],
+] as const)("identifies %s after a successful capability check without leaking credentials", async (stage, response) => {
+	const { exchangeOauthToken } = await import("../../../../src/integrations/google/keepTokenExchange");
+	const raw = new Error(`${EMAIL} ${BROWSER} ${MASTER}`);
+	if (response === undefined) jest.mocked(transport.googleAuthRequest).mockRejectedValue(raw);
+	else jest.mocked(transport.googleAuthRequest).mockResolvedValue(response);
+	const plugin = { settings: { email: EMAIL, token: "previous" }, saveSettings: jest.fn().mockRejectedValue(raw) };
+	const attempt = exchangeOauthToken(
+		{ display: jest.fn() } as unknown as KeepSidianSettingsTab,
+		plugin as unknown as KeepSidianPlugin,
+		BROWSER
+	);
+	await expect(attempt).rejects.toThrow(stage);
+	await expect(attempt).rejects.not.toThrow(/synthetic|other@example/);
+	expect(plugin.settings.token).toBe("previous");
+	expect(transport.googleAuthRequest).toHaveBeenCalledTimes(1);
+	expect(native.requestUrl).not.toHaveBeenCalled();
+});
+
 it("404 capability blocks registration without Google or legacy fallback", async () => {
 	const { AccessV1RequestError } = require("@services/errors") as typeof import("@services/errors");
 	jest.mocked(transport.accessBackendRequest).mockRejectedValue(new AccessV1RequestError(404));
@@ -329,7 +369,7 @@ it("404 capability blocks registration without Google or legacy fallback", async
 			plugin as unknown as KeepSidianPlugin,
 			BROWSER
 		)
-	).rejects.toThrow("Local registration failed");
+	).rejects.toThrow("server capability check");
 	expect(plugin.saveSettings).not.toHaveBeenCalled();
 	expect(transport.googleAuthRequest).not.toHaveBeenCalled();
 	expect(native.requestUrl).not.toHaveBeenCalled();

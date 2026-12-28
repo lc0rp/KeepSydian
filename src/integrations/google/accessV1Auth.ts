@@ -54,34 +54,50 @@ function baseForm(email: string): Record<string, string> {
 	};
 }
 
+const recovery = {
+	"server capability check": "Check your connection to KeepSidian and try again.",
+	"credential check": "Check your email and start a fresh sign-in.",
+	"Google request": "Check your connection to Google and sign in again.",
+	"Google response": "Sign in again to get a fresh token.",
+	"account check": "Sign in with the email in KeepSidian settings.",
+	"saving settings": "Check that Obsidian can save your settings and try again.",
+	"settings refresh": "The token was saved. Reopen settings.",
+};
+
+// Only fixed messages can reach the helper notice and its diagnostics.
+export class LocalRegistrationError extends Error {
+	constructor(stage: keyof typeof recovery) {
+		super(`Local registration failed at ${stage}. ${recovery[stage]}`);
+	}
+}
+
 /** Browser credential -> master, Google only. Caller persists master using existing local settings storage. */
 export async function exchangeBrowserLocally(email: string, browser: string): Promise<string> {
-	validate(email, browser);
+	let stage: keyof typeof recovery = "credential check";
 	try {
-		const fields = parse(
-			await googleAuthRequest(
-				new URLSearchParams({
-					...baseForm(email),
-					add_account: "1",
-					ACCESS_TOKEN: "1",
-					Token: browser,
-					service: "ac2dm",
-					callerSig: CLIENT_SIGNATURE,
-					droidguard_results: "dummy123",
-				}).toString()
-			)
+		validate(email, browser);
+		stage = "Google request";
+		const response = await googleAuthRequest(
+			new URLSearchParams({
+				...baseForm(email),
+				add_account: "1",
+				ACCESS_TOKEN: "1",
+				Token: browser,
+				service: "ac2dm",
+				callerSig: CLIENT_SIGNATURE,
+				droidguard_results: "dummy123",
+			}).toString()
 		);
+		stage = "Google response";
+		const fields = parse(response);
 		const master = fields.get("Token");
-		if (
-			!safeSecret(master) ||
-			master === browser ||
-			(fields.has("Email") && fields.get("Email")?.toLowerCase() !== email.toLowerCase())
-		)
-			throw new Error();
+		if (!safeSecret(master) || master === browser) throw new Error();
+		stage = "account check";
+		if (fields.has("Email") && fields.get("Email")?.toLowerCase() !== email.toLowerCase()) throw new Error();
 		cached = undefined;
 		return master;
 	} catch {
-		throw new Error("Local Google registration failed; no server registration was attempted.");
+		throw new LocalRegistrationError(stage);
 	}
 }
 

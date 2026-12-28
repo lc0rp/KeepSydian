@@ -114,6 +114,7 @@ test("default mobile registration and backend routing separate all credential li
 	});
 	const saved = [];
 	const plugin = {
+		app: {},
 		settings: { email: "synthetic@example.invalid", token: "" },
 		async saveSettings() {
 			saved.push({ ...this.settings });
